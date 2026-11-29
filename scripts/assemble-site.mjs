@@ -6,7 +6,8 @@
 // changes: Moodle questions written before then load it from there. New questions load a version folder (/v1.0/pycopad-mdl-quiz.js).
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SITE_HEADERS, isReleaseFolder, planRelease, versionsList } from './release-lib.mjs';
+import * as fs from 'node:fs';
+import { fileList, isReleaseFolder, planRelease, siteHeaders, versionsList } from './release-lib.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) => (a.startsWith('--') ? [...acc, [a.slice(2), all[i + 1]]] : acc), []));
 const { version, dist = 'dist', releases = 'releases', out = 'site', legacy = 'site-legacy' } = args;
@@ -17,6 +18,10 @@ if (!existsSync(join(legacy, 'pycopad-mdl-quiz.js'))) throw new Error(`${legacy}
 const earlier = existsSync(releases) ? readdirSync(releases).filter((n) => isReleaseFolder(n) && statSync(join(releases, n)).isDirectory()) : [];
 const { write, fill } = planRelease(earlier, version);
 
+// Each new folder lists its own files (files.json), so a page can fetch every one of them to have them kept
+const files = fileList(dist, { readdir: fs.readdirSync, stat: fs.statSync, join });
+const listing = JSON.stringify({ version, files }, null, 2) + '\n';
+
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 cpSync(legacy, out, { recursive: true });
@@ -24,12 +29,13 @@ for (const name of earlier) cpSync(join(releases, name), join(out, name), { recu
 for (const name of write) {
     rmSync(join(out, name), { recursive: true, force: true }); // only ever a moving folder (latest, the minor's, the major's): planRelease refused any exact version that exists
     cpSync(dist, join(out, name), { recursive: true });
+    writeFileSync(join(out, name, 'files.json'), listing);
 }
 for (const [name, from] of fill) cpSync(join(out, from), join(out, name), { recursive: true });
 
 const folders = [...new Set([...earlier, ...write, ...fill.map(([name]) => name)])].sort();
 writeFileSync(join(out, 'versions.json'), JSON.stringify(versionsList(folders), null, 2) + '\n');
-writeFileSync(join(out, '_headers'), SITE_HEADERS);
+writeFileSync(join(out, '_headers'), siteHeaders(folders));
 
 // A plain list of every published version, for anyone who needs an exact address
 mkdirSync(join(out, 'releases'), { recursive: true });

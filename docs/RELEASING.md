@@ -26,6 +26,10 @@ Before running it: commit and push everything. It stops if there are uncommitted
 
 A question loads `<address>/pycopad-mdl-quiz.js`; everything else (the editor page, the lms-widget-manager, the toggle plugin) comes from the same folder, so a question gets exactly the release it names. `/versions.json` lists the releases (the question builder reads it to offer them), and `/releases/` is a page that lists them. `/versions.json` can be read from any address (`_headers`, written by `scripts/assemble-site.mjs`), so a copy of the question builder saved on a computer still offers the versions.
 
+**Caching.** `_headers` also tells browsers how long to keep each folder, so a browser that has the files does not ask the site again (every ask is a connection a school firewall can interfere with, and a student who got the pad once could fail on the next question page). An exact version (`/v1.1.0/`) never changes, so it is kept for a year (`immutable`); a folder that moves (`/v1.1/`, `/v1/`, `/latest/`) and a candidate are kept for six hours, and a hard reload picks up a fix sooner. The root (the site from before versions) and `/versions.json` are not changed. Cloudflare joins the values of rules that overlap, so each folder has exactly one rule, and the release stops if there would be more than the 100 rules Cloudflare allows.
+
+**One address.** The pad loads everything from its own folder: Skulpt and LZ-String are copied from the pinned npm packages into `public/vendor/` by `npm install`, so no page needs another site (the first version, 1.0.x and 1.1.0, load them from cdn.jsdelivr.net). Each folder written by a release also has `files.json`, the list of its files with their sizes, so a page can fetch them all to have them kept.
+
 Numbering: a fix is a patch (1.0.1); anything that could change how an existing question behaves or looks is a new minor (1.1.0), so courses on `/v1.0/` do not get it until they choose to.
 
 ## Candidates

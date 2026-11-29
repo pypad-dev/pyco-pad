@@ -56,13 +56,37 @@ export function planRelease(existing, version) {
     return { write, fill: fillFor(minor) };
 }
 
+/** How long a browser keeps a file without asking the site again. An exact version never changes, so it is kept for a year; a folder that moves (/v1.1/, /latest/) and a candidate, for six hours. */
+const KEEP_EXACT = 'public, max-age=31536000, immutable';
+const KEEP_MOVING = 'public, max-age=21600';
+/** Cloudflare allows 100 rules in the headers file. */
+const MAX_RULES = 100;
+
 /**
- * Cloudflare's headers file, at the site's root. The list of versions is public, and the question builder reads it from the site; a copy of the
- * builder opened from a file (or from another address) can only read it if the site allows that.
+ * Cloudflare's headers file, at the site's root.
+ * The list of versions is public, and the question builder reads it from the site; a copy of the builder opened from a file (or from another
+ * address) can only read it if the site allows that.
+ * Every release folder says how long it may be kept, so a browser that has the files does not ask the site again (each ask is a connection a
+ * school firewall can interfere with). The rules must not overlap: where two match, Cloudflare joins their values.
+ * The root, from before versions, is left as it was.
  */
-export const SITE_HEADERS = `/versions.json
-  Access-Control-Allow-Origin: *
-`;
+export function siteHeaders(folders) {
+    const rules = [['/versions.json', 'Access-Control-Allow-Origin: *']];
+    for (const f of [...folders].sort()) rules.push([`/${f}/*`, `Cache-Control: ${/^v\d+\.\d+\.\d+$/.test(f) ? KEEP_EXACT : KEEP_MOVING}`]);
+    if (rules.length > MAX_RULES) throw new Error(`${rules.length} headers rules is more than Cloudflare allows (${MAX_RULES}): the headers need a different shape`);
+    return rules.map(([path, header]) => `${path}\n  ${header}\n`).join('');
+}
+
+/** Every file under a folder (not the list itself or a hidden file), with its size, for /files.json: a page can fetch them all to have them kept. Paths are relative and sorted. */
+export function fileList(dir, { readdir, stat, join }, base = '') {
+    const out = [];
+    for (const name of readdir(join(dir, base)).sort()) {
+        const rel = base ? `${base}/${name}` : name;
+        if (stat(join(dir, rel)).isDirectory()) out.push(...fileList(dir, { readdir, stat, join }, rel));
+        else if (rel !== 'files.json' && !name.startsWith('.')) out.push({ path: rel, bytes: stat(join(dir, rel)).size });
+    }
+    return out;
+}
 
 /** The folder names that are releases (everything else in the releases area is left alone). */
 export const isReleaseFolder = (name) => /^v\d+(\.\d+(\.\d+(-rc\.\d+)?)?)?$/.test(name) || name === 'next' || name === LATEST_RC || name === LATEST;

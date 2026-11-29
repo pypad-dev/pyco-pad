@@ -6,3 +6,5 @@ site/
 releases-checkout/
 # Copied from the pinned lms-widget-manager by `npm install` (postinstall)
 public/lms-widget-manager.iife.js
+# Copied from the pinned npm packages by `npm install` (postinstall)
+public/vendor/

@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SITE_HEADERS, planRelease, parseVersion, isReleaseFolder, isCandidate, versionsList } from '../scripts/release-lib.mjs';
+import { siteHeaders, planRelease, parseVersion, isReleaseFolder, isCandidate, versionsList } from '../scripts/release-lib.mjs';
 
 describe('release plan', () => {
     it('the first release makes its own folder, its minor\'s and the major', () => expect(planRelease([], '1.0.0').write).toEqual(['v1.0.0', 'v1.0', 'v1', 'latest', 'latest-rc']));
@@ -48,14 +48,28 @@ describe('the lists of releases', () => {
 });
 
 describe('site headers', () => {
-    it('lets any page read the list of versions, and nothing else', () => {
-        expect(SITE_HEADERS).toBe('/versions.json\n  Access-Control-Allow-Origin: *\n');
+    it('lets any page read the list of versions', () => expect(siteHeaders([]).trim()).toBe('/versions.json\n  Access-Control-Allow-Origin: *'));
+    it('keeps an exact version for a year, and a folder that moves (or a candidate) for six hours', () => {
+        const text = siteHeaders(['v1.1.0', 'v1.1', 'v1', 'latest', 'v1.2.0-rc.1']);
+        expect(text).toContain('/v1.1.0/*\n  Cache-Control: public, max-age=31536000, immutable\n');
+        for (const f of ['v1.1', 'v1', 'latest', 'v1.2.0-rc.1']) expect(text).toContain(`/${f}/*\n  Cache-Control: public, max-age=21600\n`);
     });
-    it('is written to the root of the assembled site', () => {
+    it('gives each folder one rule, none overlapping, and no rule for the root', () => {
+        const paths = siteHeaders(['v1.1.0', 'v1.1', 'v1']).split('\n').filter((l) => l.startsWith('/'));
+        expect(new Set(paths).size).toBe(paths.length);
+        expect(paths).not.toContain('/*');
+    });
+    it('refuses more rules than Cloudflare allows', () => expect(() => siteHeaders(Array.from({ length: 100 }, (_, i) => `v1.${i}.0`))).toThrow(/more than Cloudflare allows/));
+    it('is written to the root of the assembled site, and each new folder lists its files', () => {
         const dir = mkdtempSync(join(tmpdir(), 'site-'));
-        mkdirSync(join(dir, 'dist'));
+        mkdirSync(join(dir, 'dist', 'vendor'), { recursive: true });
         writeFileSync(join(dir, 'dist', 'pycopad-mdl-quiz.js'), '// stub');
+        writeFileSync(join(dir, 'dist', 'vendor', 'skulpt.min.js'), '12345');
+        writeFileSync(join(dir, 'dist', '.DS_Store'), 'junk');
         execFileSync('node', ['scripts/assemble-site.mjs', '--version', '1.0.0', '--dist', join(dir, 'dist'), '--releases', join(dir, 'none'), '--out', join(dir, 'site')], { stdio: 'pipe' });
-        expect(readFileSync(join(dir, 'site', '_headers'), 'utf8')).toBe(SITE_HEADERS);
+        expect(readFileSync(join(dir, 'site', '_headers'), 'utf8')).toBe(siteHeaders(['latest', 'latest-rc', 'v1', 'v1.0', 'v1.0.0']));
+        const listed = JSON.parse(readFileSync(join(dir, 'site', 'v1.0.0', 'files.json'), 'utf8'));
+        expect(listed).toEqual({ version: '1.0.0', files: [{ path: 'pycopad-mdl-quiz.js', bytes: 7 }, { path: 'vendor/skulpt.min.js', bytes: 5 }] });
+        expect(readFileSync(join(dir, 'site', 'v1', 'files.json'), 'utf8')).toBe(readFileSync(join(dir, 'site', 'v1.0.0', 'files.json'), 'utf8'));
     });
 });
