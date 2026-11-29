@@ -28,6 +28,9 @@
     setupChecking: 'Checking this page\u2019s scripts\u2026',
     setupReady: 'This page\u2019s scripts are ready.',
     setupFailed: 'This page could not load: {files}. Tell your teacher.',
+    checkPagePart: 'the page scripts ({files})',
+    checkVersion: 'Version {version}, loaded from {address}',
+    checkVersionUnknown: 'Version not known, loaded from {address}',
   }, window.PYTHON_IDE_STRINGS);
 
   // Centralized LMS Widget Manager CDN configuration
@@ -87,6 +90,18 @@
   // A browser keeps files per page and per frame, so the check does it twice: a frame of the site (setup.html) loads the files the pad
   // uses, and this page loads the scripts it uses itself. Both must work for the rest of the quiz to come from the cache.
   const PAGE_FILES = ['pycopad-mdl-quiz.js', 'lms-widget-manager.iife.js', 'lms-toggle-plugin.js', 'moodle-pre-decorator.js', 'code-images.js'];
+  /** Loads each of the page's scripts (so the browser keeps them); gives the names of those that did not load. */
+  function loadPageFiles() {
+    return Promise.all(PAGE_FILES.map((name) => fetch(`${defaultBase}/${name}`)
+      .then((r) => { if (!r.ok) throw new Error(name); return r.arrayBuffer(); })
+      .then(() => null, () => name)))
+      .then((failed) => failed.filter(Boolean));
+  }
+  /** The release this folder is (its version.json), or null. */
+  function readVersion() {
+    return fetch(`${defaultBase}/version.json`).then((r) => r.json()).then((v) => (v && typeof v.version === 'string' ? v.version : null), () => null);
+  }
+
   function showSetupCheck(tag) {
     const box = document.createElement('div');
     const frame = document.createElement('iframe');
@@ -98,13 +113,9 @@
     line.textContent = window.PYTHON_IDE_STRINGS.setupChecking;
     box.append(frame, line);
     tag.parentNode.insertBefore(box, tag);
-    Promise.all(PAGE_FILES.map((name) => fetch(`${defaultBase}/${name}`)
-      .then((r) => { if (!r.ok) throw new Error(name); return r.arrayBuffer(); })
-      .then(() => null, () => name)))
-      .then((failed) => {
-        failed = failed.filter(Boolean);
-        line.textContent = failed.length ? window.PYTHON_IDE_STRINGS.setupFailed.replace('{files}', failed.join(', ')) : window.PYTHON_IDE_STRINGS.setupReady;
-      });
+    loadPageFiles().then((failed) => {
+      line.textContent = failed.length ? window.PYTHON_IDE_STRINGS.setupFailed.replace('{files}', failed.join(', ')) : window.PYTHON_IDE_STRINGS.setupReady;
+    });
   }
 
   // data-start-check on this script puts the start-page check where the script is (docs/START-CHECK.md): a "hello world" code image and a pad that runs it.
@@ -123,19 +134,30 @@
     frame.setAttribute('title', window.PYTHON_IDE_STRINGS.checkImageTitle);
     frame.src = `${defaultBase}/?autorun=true&shareOutput=true#b=${CHECK_IMAGE}`;
     frame.style.cssText = 'width:100%;height:280px;border:0;border-radius:8px;margin-top:8px';
-    box.append(status, image, frame);
+    const detail = document.createElement('p');
+    detail.style.cssText = 'font-size:.85em;color:#444;margin:4px 0 8px';
+    box.append(status, detail, image, frame);
     tag.parentNode.insertBefore(box, tag);
     renderCodeImages();
 
-    const state = { padOutput: null };
+    // For finding a fault later: which release this address came to, and where from
+    readVersion().then((version) => {
+      const t = window.PYTHON_IDE_STRINGS;
+      detail.textContent = (version ? t.checkVersion.replace('{version}', version) : t.checkVersionUnknown).replace('{address}', defaultBase);
+    });
+
+    // The scripts the questions' pages use are loaded now too, so the browser keeps them for the attempt
+    const state = { padOutput: null, pageFailed: null };
+    loadPageFiles().then((failed) => { state.pageFailed = failed; settle(); });
     const show = (kind, text) => {
       status.textContent = text;
       status.style.cssText = 'font-weight:600;padding:8px 12px;border-radius:6px;border-left:6px solid ' + (kind === 'ready' ? '#1a7f37' : kind === 'problem' ? '#c00' : '#888') + ';background:' + (kind === 'ready' ? '#e6f4ea' : kind === 'problem' ? '#fde8e8' : '#f2f2f2') + ';color:#000';
     };
     const imageDrawn = () => !!image.querySelector('canvas');
     const padWorked = () => state.padOutput !== null && state.padOutput.error === null && state.padOutput.text === 'hello world';
+    const pageWorked = () => state.pageFailed !== null && state.pageFailed.length === 0;
     const settle = () => {
-      if (imageDrawn() && padWorked()) show('ready', window.PYTHON_IDE_STRINGS.checkReady);
+      if (imageDrawn() && padWorked() && pageWorked()) show('ready', window.PYTHON_IDE_STRINGS.checkReady);
     };
     show('checking', window.PYTHON_IDE_STRINGS.checkChecking);
     window.addEventListener('message', (e) => {
@@ -146,9 +168,10 @@
     const poll = setInterval(settle, 500);
     setTimeout(() => {
       clearInterval(poll);
-      if (imageDrawn() && padWorked()) return;
+      if (imageDrawn() && padWorked() && pageWorked()) return;
       const t = window.PYTHON_IDE_STRINGS;
-      const missing = [imageDrawn() ? '' : t.checkImagePart, padWorked() ? '' : t.checkPadPart].filter(Boolean).join(t.checkJoin);
+      const pagePart = pageWorked() ? '' : t.checkPagePart.replace('{files}', state.pageFailed ? state.pageFailed.join(', ') : '\u2026');
+      const missing = [imageDrawn() ? '' : t.checkImagePart, padWorked() ? '' : t.checkPadPart, pagePart].filter(Boolean).join(t.checkJoin);
       show('problem', t.checkNotWorking.replace('{parts}', missing));
     }, CHECK_WAIT_MS);
   }

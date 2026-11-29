@@ -18,8 +18,12 @@ Use the exact version the questions use (an exam: `/v1.2.0/`). The page keeps fi
 - **The script cannot load** (blocked, refused, a certificate error): nothing runs and the paragraph stays. It is the page's own text, so it needs no script. This is the case that left students with a plain box.
 - **The script runs:** it hides every `[data-pycopad-fallback]`, and shows a status line, a code image of `print("hello world")` and a pad that runs it.
   - grey **Checking…**;
-  - green **The Python code pad has loaded and run. Both boxes below are working.** when the code image is drawn and the pad's output is exactly `hello world` with no error;
-  - red **Not working: <the example code box and/or the code pad> did not load. Tell an invigilator before you start.** if that has not happened after 20 seconds.
+  - green **The Python code pad has loaded and run. Both boxes below are working.** when the code image is drawn, the pad's output is exactly `hello world` with no error, and the scripts the questions' pages use have loaded;
+  - red **Not working: <the example code box, the code pad and/or the page scripts (their names)> did not load. Tell an invigilator before you start.** if that has not happened after 20 seconds.
+
+Under the status line is a small line for finding a fault: **Version 1.2.0, loaded from https://pythoncodepad.com/v1.2**. The folder in the address can be a moving one (`/v1.2/`, `/latest/`), so it also says which release that came to (`version.json`, written into every folder by the release). A person reporting a problem can read it out. The pad's Settings has the same: **Version**.
+
+The page scripts (`pycopad-mdl-quiz.js`, `lms-widget-manager.iife.js`, `lms-toggle-plugin.js`, `moodle-pre-decorator.js`, `code-images.js`) are loaded by the check itself, so the browser keeps them for the attempt even though a start page has no pad of its own to need them.
 
 The check is a signal for the student, not a lock: nothing stops them starting the attempt.
 

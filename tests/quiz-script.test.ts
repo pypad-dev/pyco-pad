@@ -121,66 +121,96 @@ describe('the setup check', () => {
 });
 
 describe('the start check', () => {
-  beforeEach(() => vi.useFakeTimers());
+  let failing: string[];
+  beforeEach(() => {
+    vi.useFakeTimers();
+    failing = [];
+    (window as any).fetch = (url: string) => Promise.resolve(url.endsWith('version.json')
+      ? { ok: true, json: () => Promise.resolve({ version: '1.2.0' }) }
+      : { ok: !failing.some((f) => url.endsWith(f)), arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)) });
+  });
   afterEach(() => vi.useRealTimers());
   const fallback = '<p data-pycopad-fallback>If you see only this message, tell an invigilator.</p>';
-  const start = () => {
+  const start = (src = 'https://pad.example/v1.2/pycopad-mdl-quiz.js') => {
     document.head.innerHTML = '';
     document.body.innerHTML = fallback;
     const tag = document.createElement('script');
-    tag.src = 'https://pad.example/v1.2.0/pycopad-mdl-quiz.js';
+    tag.src = src;
     tag.setAttribute('data-start-check', '');
     document.body.appendChild(tag);
     Object.defineProperty(document, 'currentScript', { value: tag, configurable: true });
     new Function(source)();
     const frame = document.querySelector('iframe') as HTMLIFrameElement;
-    return { frame, status: () => document.querySelector('[role=status]')!.textContent ?? '' };
+    return { frame, status: () => document.querySelector('[role=status]')!.textContent ?? '', detail: () => document.querySelector('[role=status] + p')!.textContent ?? '' };
   };
   // jsdom draws nothing, so stand in for code-images.js: the image is drawn as soon as it is asked for
   const drawImages = () => document.querySelectorAll('[data-code-image]').forEach((el) => el.replaceChildren(document.createElement('canvas')));
   const fromPad = (frame: HTMLIFrameElement, payload: unknown, source: unknown = frame.contentWindow) => {
     window.dispatchEvent(new MessageEvent('message', { data: { type: 'PYCOPAD_OUTPUT', payload }, source: source as Window }));
   };
+  const settleFor = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
   it('hides the page\'s own text and shows the code image and a pad that runs hello world, from its own folder', () => {
     const { frame, status } = start();
     expect((document.querySelector('[data-pycopad-fallback]') as HTMLElement).hidden).toBe(true);
-    expect(frame.getAttribute('src')).toBe('https://pad.example/v1.2.0/?autorun=true&shareOutput=true#b=cHJpbnQoImhlbGxvIHdvcmxkIik');
+    expect(frame.getAttribute('src')).toBe('https://pad.example/v1.2/?autorun=true&shareOutput=true#b=cHJpbnQoImhlbGxvIHdvcmxkIik');
     expect(document.querySelector('[data-code-image="cHJpbnQoImhlbGxvIHdvcmxkIik"]')).not.toBeNull();
     expect(status()).toContain('Checking');
   });
-  it('says it is ready only when the image is drawn and the pad printed exactly hello world', () => {
+  it('says it is ready only when the image is drawn, the pad printed exactly hello world and the page scripts loaded', async () => {
     const { frame, status } = start();
     drawImages();
     fromPad(frame, { error: null, text: 'hello world' });
-    vi.advanceTimersByTime(600);
+    await settleFor(600);
     expect(status()).toContain('loaded and run');
   });
-  it('is not fooled by other output, an error, or a message from another frame', () => {
+  it('is not fooled by other output, an error, or a message from another frame', async () => {
     const { frame, status } = start();
     drawImages();
     fromPad(frame, { error: null, text: 'hello' });
     fromPad(frame, { error: 'NameError: x', text: 'hello world' });
     fromPad(frame, { error: null, text: 'hello world' }, window);
-    vi.advanceTimersByTime(600);
+    await settleFor(600);
     expect(status()).toContain('Checking');
   });
-  it('names what did not load once the wait is over', () => {
+  it('is not ready while a page script is missing, and names it', async () => {
+    failing = ['lms-widget-manager.iife.js'];
+    const { frame, status } = start();
+    drawImages();
+    fromPad(frame, { error: null, text: 'hello world' });
+    await settleFor(600);
+    expect(status()).toContain('Checking');
+    await settleFor(20001);
+    expect(status()).toBe('Not working: the page scripts (lms-widget-manager.iife.js) did not load. Tell an invigilator before you start.');
+  });
+  it('names what did not load once the wait is over', async () => {
     const { status } = start();
-    vi.advanceTimersByTime(20001);
+    await settleFor(20001);
     expect(status()).toBe('Not working: the example code box and the code pad did not load. Tell an invigilator before you start.');
   });
-  it('names only the pad when the image is fine', () => {
+  it('names only the pad when the rest is fine', async () => {
     const { status } = start();
     drawImages();
-    vi.advanceTimersByTime(20001);
+    await settleFor(20001);
     expect(status()).toContain('the code pad did not load');
     expect(status()).not.toContain('example code box');
+    expect(status()).not.toContain('page scripts');
+  });
+  it('says which release the address came to, and where from, for finding a fault', async () => {
+    const { detail } = start();
+    await settleFor(10);
+    expect(detail()).toBe('Version 1.2.0, loaded from https://pad.example/v1.2');
+  });
+  it('says so when the version cannot be read', async () => {
+    (window as any).fetch = (url: string) => (url.endsWith('version.json') ? Promise.reject(new Error('blocked')) : Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)) }));
+    const { detail } = start();
+    await settleFor(10);
+    expect(detail()).toBe('Version not known, loaded from https://pad.example/v1.2');
   });
 });
 
 describe('the wording of the checks', () => {
-  beforeEach(() => vi.useFakeTimers());
+  beforeEach(() => { vi.useFakeTimers(); (window as any).fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve({}), arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)) }); });
   afterEach(() => { vi.useRealTimers(); delete (window as any).PYTHON_IDE_STRINGS; });
   const start = (strings?: object) => {
     if (strings) (window as any).PYTHON_IDE_STRINGS = strings; else delete (window as any).PYTHON_IDE_STRINGS;
@@ -193,9 +223,9 @@ describe('the wording of the checks', () => {
     Object.defineProperty(document, 'currentScript', { value: tag, configurable: true });
     new Function(source)();
   };
-  it('can be changed by a page that sets just those strings first, the rest keeping their wording', () => {
+  it('can be changed by a page that sets just those strings first, the rest keeping their wording', async () => {
     start({ checkNotWorking: 'Rhywbeth o\u2019i le: {parts}', checkImagePart: 'y blwch', checkPadPart: 'y pad', checkJoin: ' a ' });
-    vi.advanceTimersByTime(20001);
+    await vi.advanceTimersByTimeAsync(20001);
     expect(document.querySelector('[role=status]')?.textContent).toBe('Rhywbeth o\u2019i le: y blwch a y pad');
     expect((window as any).PYTHON_IDE_STRINGS.useCodeBtn).toBe('Use');
   });

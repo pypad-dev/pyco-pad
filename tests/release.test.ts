@@ -75,7 +75,8 @@ describe('site headers', () => {
         execFileSync('node', ['scripts/assemble-site.mjs', '--version', '1.0.0', '--dist', join(dir, 'dist'), '--releases', join(dir, 'none'), '--out', join(dir, 'site')], { stdio: 'pipe' });
         expect(readFileSync(join(dir, 'site', '_headers'), 'utf8')).toBe(siteHeaders(['latest', 'latest-rc', 'v1', 'v1.0', 'v1.0.0']));
         const listed = JSON.parse(readFileSync(join(dir, 'site', 'v1.0.0', 'files.json'), 'utf8'));
-        expect(listed).toEqual({ version: '1.0.0', files: [{ path: 'pycopad-mdl-quiz.js', bytes: 7 }, { path: 'vendor/skulpt.min.js', bytes: 5 }] });
+        expect(listed).toEqual({ version: '1.0.0', files: [{ path: 'pycopad-mdl-quiz.js', bytes: 7 }, { path: 'vendor/skulpt.min.js', bytes: 5 }, { path: 'version.json', bytes: 20 }] });
+        for (const folder of ['v1.0.0', 'v1.0', 'v1', 'latest']) expect(JSON.parse(readFileSync(join(dir, 'site', folder, 'version.json'), 'utf8'))).toEqual({ version: '1.0.0' });
         expect(readFileSync(join(dir, 'site', 'v1', 'files.json'), 'utf8')).toBe(readFileSync(join(dir, 'site', 'v1.0.0', 'files.json'), 'utf8'));
     });
 });

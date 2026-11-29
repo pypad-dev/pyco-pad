@@ -5,6 +5,7 @@ import { HostSync } from './host-sync';
 import { AnswerPanel } from './answer-panel';
 import { statusView } from './status';
 import { decode } from './code-image/format';
+import { readVersion } from './version';
 import { FONT_SIZE_KEY, clampFontSize, ptToPx, readSavedFontSize } from './font-size';
 import type { HostMessage } from './types';
 
@@ -195,8 +196,13 @@ function notifyHeightBasedOnRows() {
     }, '*');
 }
 
+let versionRead = false;
 btnConfig.addEventListener('click', () => {
     settingsModal.style.display = 'flex';
+    if (!versionRead) { // (asked for when first wanted, not on every load)
+        versionRead = true;
+        readVersion().then((version) => { (document.getElementById('app-version') as HTMLElement).textContent = version; });
+    }
 });
 
 btnCloseSettings.addEventListener('click', () => {

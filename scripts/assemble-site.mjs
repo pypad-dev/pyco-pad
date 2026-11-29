@@ -18,6 +18,8 @@ if (!existsSync(join(legacy, 'pycopad-mdl-quiz.js'))) throw new Error(`${legacy}
 const earlier = existsSync(releases) ? readdirSync(releases).filter((n) => isReleaseFolder(n) && statSync(join(releases, n)).isDirectory()) : [];
 const { write, fill } = planRelease(earlier, version);
 
+// Each folder says which release it is (version.json), so a moving folder (/v1.2/, /latest/) can tell a person what it came to: the pad's settings and the start-page check show it
+writeFileSync(join(dist, 'version.json'), JSON.stringify({ version }) + '\n');
 // Each new folder lists its own files (files.json), so a page can fetch every one of them to have them kept
 const files = fileList(dist, { readdir: fs.readdirSync, stat: fs.statSync, join });
 const listing = JSON.stringify({ version, files }, null, 2) + '\n';
