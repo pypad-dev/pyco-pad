@@ -44,17 +44,8 @@
           <button type="button" role="menuitem" data-command="selectAll" data-readonly-ok>Select all <kbd data-shortcut="selectAll"></kbd></button>
           <hr role="separator">
           <button type="button" role="menuitem" data-tool="indent">Indent <kbd data-shortcut="indent"></kbd></button>
-          <button type="button" role="menuitem" data-tool="dedent">De-indent</button>
-          <button type="button" role="menuitem" data-tool="comment">Comment</button>
-          <button type="button" role="menuitem" data-tool="uncomment">Uncomment</button>
-          <button type="button" role="menuitem" data-tool="duplicate">Duplicate line</button>
-          <button type="button" role="menuitem" data-tool="moveUp">Move line up</button>
-          <button type="button" role="menuitem" data-tool="moveDown">Move line down</button>
-          <button type="button" role="menuitem" data-tool="delete">Delete line</button>
-          <hr role="separator">
-          <button type="button" role="menuitem" data-action="fix">Fix special characters</button>
-          <button type="button" role="menuitem" data-action="tidy">Tidy whitespace</button>
-          <button type="button" role="menuitem" data-action="goto" data-readonly-ok>Go to line&hellip;</button>
+          <button type="button" role="menuitem" data-tool="dedent">De-indent <kbd data-shortcut="dedent"></kbd></button>
+          <button type="button" role="menuitem" data-tool="toggleComment">Toggle comment <kbd data-shortcut="toggleComment"></kbd></button>
           <hr role="separator">
           <button type="button" role="menuitem" data-action="settings" data-readonly-ok>Settings&hellip;</button>
           <button type="button" role="menuitem" data-action="shortcuts" data-readonly-ok>Keyboard shortcuts&hellip;</button>
@@ -107,7 +98,7 @@
         <div id="code-overlay-wrapper">
           <pre id="highlighting" aria-hidden="true" translate="no"><code id="highlighting-content"></code></pre>
           <textarea id="editing" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" translate="no" placeholder="# write python code here" aria-label="Python code" aria-describedby="editor-help"></textarea>
-          <span id="editor-help" class="sr-only">Press Escape then Tab to move focus out of the editor. Shift+Enter or Ctrl+Enter runs the code.</span>
+          <span id="editor-help" class="sr-only">Press Escape, then Tab or Shift+Tab, to move focus out of the editor. Shift+Enter or Ctrl+Enter runs the code.</span>
         </div>
       </div>
     </div>
@@ -171,24 +162,6 @@
         </div>
       </div>
     </div>
-  </div>
-
-  <!-- Go to line -->
-  <div id="goto-dialog" class="modal-overlay" style="display: none;">
-    <form class="modal-content" role="dialog" aria-modal="true" aria-labelledby="goto-title">
-      <div class="modal-header">
-        <h3 id="goto-title">Go to line</h3>
-        <button type="button" class="btn-close" data-close aria-label="Close">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="setting-group">
-          <label for="goto-line">Line number:</label>
-          <input id="goto-line" type="number" min="1" step="1" inputmode="numeric" required>
-        </div>
-        <p id="goto-error" role="alert" hidden></p>
-        <div class="setting-group"><button type="submit" class="btn-sm">Go</button></div>
-      </div>
-    </form>
   </div>
 
   <!-- Keyboard shortcuts -->

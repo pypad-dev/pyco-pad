@@ -44,3 +44,7 @@ The pad's page is asked for as `/v1.2.0/?sync=true&rows=8&notes=true`, so a brow
 
 Moodle reloads the pad's frame whenever a student moves to another page of the quiz, so the browser's own Undo is gone on return. The saved versions list (a history bar) gives a coarse way back: whole versions at each run, load, leave and 30 seconds. Keystroke-level Undo across a reload needs the editor to own its undo history. CodeMirror 6 can do that (its history can be written out and read back; it would be stored with the same key as the versions and used only if its last text matches what Moodle loaded). With a plain textarea it would mean writing our own undo stack, which I would not do.
 
+## Left out of the edit menu (in 1.2.0-rc.3)
+
+Release 1.2.0-rc.3 (commit bfaac77, tag `pad-v1.2.0-rc.3`) also had Duplicate line, Move line up and down, Delete line, **Fix special characters** (non-breaking spaces, curly quotes, dashes and the like made plain, with a count), Tidy whitespace and Go to line. They were taken out again to keep the menu small. The problem Fix special characters answered is still open: text pasted from a web guide often carries characters that look like code but are not, and Python then reports only "bad token". If it comes back, the code and its tests are in that commit.
+

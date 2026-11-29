@@ -228,13 +228,32 @@ describe('Editor keyboard focus', () => {
     expect(key(ta, 'Tab').defaultPrevented).toBe(true);
   });
 
-  it('Shift+Tab always moves focus backwards', async () => {
+  it('Shift+Tab de-indents the line, and does not move the focus', async () => {
     const editor = await makeEditor();
     const ta = $<HTMLTextAreaElement>('editing');
-    editor.setValue('');
+    editor.setValue('    x');
+    ta.setSelectionRange(5, 5);
+    const ev = key(ta, 'Tab', { shiftKey: true });
+    expect(ev.defaultPrevented).toBe(true);
+    expect(ta.value).toBe('x');
+  });
+  it('Shift+Tab de-indents every selected line', async () => {
+    const editor = await makeEditor();
+    const ta = $<HTMLTextAreaElement>('editing');
+    editor.setValue('    a\n        b\nc');
+    ta.setSelectionRange(0, 14);
+    key(ta, 'Tab', { shiftKey: true });
+    expect(ta.value).toBe('a\n    b\nc');
+  });
+  it('Escape then Shift+Tab leaves the editor, the way out for keyboard users, without changing anything', async () => {
+    const editor = await makeEditor();
+    const ta = $<HTMLTextAreaElement>('editing');
+    editor.setValue('    x');
+    ta.setSelectionRange(5, 5);
+    key(ta, 'Escape');
     const ev = key(ta, 'Tab', { shiftKey: true });
     expect(ev.defaultPrevented).toBe(false);
-    expect(ta.value).toBe('');
+    expect(ta.value).toBe('    x');
   });
 
   it('Tab is left alone in a read-only editor', async () => {
@@ -412,58 +431,7 @@ describe('Editor plain mode', () => {
   });
 });
 
-describe('Editor fixing and tidying text', () => {
-  const setup = async (text: string, a = 0, b = a) => {
-    const editor = await makeEditor();
-    const ta = $<HTMLTextAreaElement>('editing');
-    editor.setValue(text);
-    ta.setSelectionRange(a, b);
-    return { editor, ta };
-  };
-
-  it('fixes special characters in all the text when nothing is selected, and says how many', async () => {
-    const { editor, ta } = await setup('print(\u201chi\u201d)\u00a0', 3);
-    expect(editor.fixSpecialCharacters()).toBe(3);
-    expect(ta.value).toBe('print("hi") ');
-    expect(overlay()).toBe(expectedOverlay(ta.value));
-  });
-  it('fixes only the selection when something is selected', async () => {
-    const { editor, ta } = await setup('\u201ca\u201d \u201cb\u201d', 0, 3);
-    expect(editor.fixSpecialCharacters()).toBe(2);
-    expect(ta.value).toBe('"a" \u201cb\u201d');
-    expect([ta.selectionStart, ta.selectionEnd]).toEqual([0, 3]);
-  });
-  it('keeps the caret where it was in the text after it is fixed', async () => {
-    const { editor, ta } = await setup('\u201cab\u201d', 3);
-    editor.fixSpecialCharacters();
-    expect(ta.value).toBe('"ab"');
-    expect(ta.selectionStart).toBe(3);
-  });
-  it('changes nothing, and gives 0, when there is nothing to fix', async () => {
-    const { editor, ta } = await setup('print("hi")');
-    expect(editor.fixSpecialCharacters()).toBe(0);
-    expect(ta.value).toBe('print("hi")');
-  });
-  it('tidies tabs and trailing spaces, and does nothing in a read-only editor', async () => {
-    const { editor, ta } = await setup('if x:  \n\ty = 1');
-    editor.setReadOnly(true);
-    expect(editor.tidyWhitespace()).toBe(0);
-    editor.setReadOnly(false);
-    expect(editor.tidyWhitespace()).toBe(2);
-    expect(ta.value).toBe('if x:\n    y = 1');
-  });
-});
-
-describe('Editor go to line, clipboard buttons and Backspace', () => {
-  it('goes to a line, selecting it', async () => {
-    const editor = await makeEditor();
-    const ta = $<HTMLTextAreaElement>('editing');
-    editor.setValue('one\ntwo\nthree');
-    expect(editor.goToLine(2)).toBe(2);
-    expect(ta.value.slice(ta.selectionStart, ta.selectionEnd)).toBe('two');
-    expect(editor.goToLine(99)).toBe(3);
-    expect(editor.goToLine(0)).toBeNull();
-  });
+describe('Editor clipboard buttons and Backspace', () => {
   it('runs the browser\'s own commands for the buttons, and says if the browser did not', async () => {
     const editor = await makeEditor();
     editor.setValue('x');
@@ -521,6 +489,51 @@ describe('Editor go to line, clipboard buttons and Backspace', () => {
     expect(back({ altKey: true }).defaultPrevented).toBe(false);
     expect(back().defaultPrevented).toBe(true);
     expect(ta.value).toBe('    x');
+  });
+});
+
+describe('Editor toggle comment shortcut', () => {
+  const key = (target: HTMLElement, init: KeyboardEventInit) => {
+    const ev = new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true, ...init });
+    target.dispatchEvent(ev);
+    return ev;
+  };
+  const setup = async (text: string, a: number, b = a) => {
+    const editor = await makeEditor();
+    const ta = $<HTMLTextAreaElement>('editing');
+    editor.setValue(text);
+    ta.setSelectionRange(a, b);
+    return { editor, ta };
+  };
+
+  it('Ctrl+/ comments the selected lines, and again takes the comment off', async () => {
+    const { ta } = await setup('a\nb', 0, 3);
+    expect(key(ta, { ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(ta.value).toBe('# a\n# b');
+    key(ta, { ctrlKey: true });
+    expect(ta.value).toBe('a\nb');
+  });
+  it('Cmd+/ does the same, for a Mac', async () => {
+    const { ta } = await setup('x = 1', 0);
+    key(ta, { metaKey: true });
+    expect(ta.value).toBe('# x = 1');
+  });
+  it('works when the keyboard needs Shift to type a /', async () => {
+    const { ta } = await setup('x', 0);
+    key(ta, { ctrlKey: true, shiftKey: true });
+    expect(ta.value).toBe('# x');
+  });
+  it('is not taken for AltGr (Ctrl+Alt), and a plain / is typed as usual', async () => {
+    const { ta } = await setup('x', 0);
+    expect(key(ta, { ctrlKey: true, altKey: true }).defaultPrevented).toBe(false);
+    expect(key(ta, {}).defaultPrevented).toBe(false);
+    expect(ta.value).toBe('x');
+  });
+  it('does nothing in a read-only editor', async () => {
+    const { editor, ta } = await setup('x', 0);
+    editor.setReadOnly(true);
+    key(ta, { ctrlKey: true });
+    expect(ta.value).toBe('x');
   });
 });
 

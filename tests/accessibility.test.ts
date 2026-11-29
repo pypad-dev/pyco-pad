@@ -11,7 +11,7 @@ describe('accessible names', () => {
     const ta = doc.getElementById('editing')!;
     expect(ta.getAttribute('aria-label')).toBeTruthy();
     const described = doc.getElementById(ta.getAttribute('aria-describedby')!);
-    expect(described?.textContent).toMatch(/Escape then Tab/);
+    expect(described?.textContent).toMatch(/Escape, then Tab or Shift\+Tab/);
   });
 
   it('every iframe the embed scripts create gets a title', () => {
@@ -43,16 +43,16 @@ describe('accessible names', () => {
     expect(list.getAttribute('role')).toBe('menu');
     expect(list.hasAttribute('hidden')).toBe(true);
     const menuItems = [...list.querySelectorAll('[role=menuitem]')] as HTMLElement[];
-    expect(menuItems.filter((i) => i.dataset.tool).map((i) => i.dataset.tool)).toEqual(['indent', 'dedent', 'comment', 'uncomment', 'duplicate', 'moveUp', 'moveDown', 'delete']);
+    expect(menuItems.filter((i) => i.dataset.tool).map((i) => i.dataset.tool)).toEqual(['indent', 'dedent', 'toggleComment']);
     expect(menuItems.filter((i) => i.dataset.command).map((i) => i.dataset.command)).toEqual(['undo', 'redo', 'cut', 'copy', 'selectAll']);
-    expect(menuItems.filter((i) => i.dataset.action).map((i) => i.dataset.action)).toEqual(['paste', 'fix', 'tidy', 'goto', 'settings', 'shortcuts']);
+    expect(menuItems.filter((i) => i.dataset.action).map((i) => i.dataset.action)).toEqual(['paste', 'settings', 'shortcuts']);
     for (const item of menuItems) expect(item.getAttribute('type'), item.textContent!).toBe('button');
     for (const separator of list.querySelectorAll('hr')) expect(separator.getAttribute('role')).toBe('separator');
     expect(button.compareDocumentPosition(html.querySelector('.pyco-logo')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // before the logo
   });
-  it('the dialogs the menu opens are named modal dialogs with a close button, and the notice is a status', () => {
+  it('the shortcuts list the menu opens is a named modal dialog with a close button, and the notice is a status', () => {
     const html = new DOMParser().parseFromString(read('../index.html'), 'text/html');
-    for (const id of ['goto-dialog', 'shortcuts-dialog']) {
+    for (const id of ['shortcuts-dialog']) {
       const overlay = html.getElementById(id)!;
       const dialog = overlay.querySelector('[role=dialog]')!;
       expect(dialog.getAttribute('aria-modal'), id).toBe('true');
@@ -60,7 +60,6 @@ describe('accessible names', () => {
       expect(overlay.querySelector('[data-close]')!.getAttribute('aria-label'), id).toBeTruthy();
     }
     expect(html.getElementById('edit-notice')!.getAttribute('role')).toBe('status');
-    expect(html.querySelector('label[for=goto-line]')).toBeTruthy();
   });
   it('the plain editor setting is a labelled checkbox in Settings', () => {
     const html = new DOMParser().parseFromString(read('../index.html'), 'text/html');

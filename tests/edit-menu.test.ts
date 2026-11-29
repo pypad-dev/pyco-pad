@@ -6,7 +6,7 @@ import { SHORTCUTS } from '../src/shortcuts';
 
 // The menu, the notice and the dialogs as index.html has them, so the tests cannot drift from the markup.
 const page = new DOMParser().parseFromString(readFileSync('index.html', 'utf8'), 'text/html');
-const MARKUP = ['.edit-menu', '#edit-notice', '#goto-dialog', '#shortcuts-dialog'].map((selector) => page.querySelector(selector)!.outerHTML).join('') +
+const MARKUP = ['.edit-menu', '#edit-notice', '#shortcuts-dialog'].map((selector) => page.querySelector(selector)!.outerHTML).join('') +
   '<button id="btn-config"></button><button id="elsewhere"></button>';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
@@ -23,9 +23,6 @@ const setup = (platform: 'mac' | 'other' = 'other') => {
     applyTool: vi.fn(),
     command: vi.fn(() => true),
     pasteFromClipboard: vi.fn(() => Promise.resolve(true)),
-    fixSpecialCharacters: vi.fn(() => 3),
-    tidyWhitespace: vi.fn(() => 1),
-    goToLine: vi.fn((n: number) => (n >= 1 ? n : null)),
   };
   setupEditMenu(editor, platform);
 };
@@ -75,6 +72,13 @@ describe('the shortcuts beside the items', () => {
     expect(item('Redo').querySelector('kbd')!.textContent).toBe('Ctrl+Y');
     expect(item('Paste').querySelector('kbd')!.textContent).toBe('Ctrl+V');
   });
+  it('name the keys for De-indent and Toggle comment', () => {
+    expect(item('De-indent').querySelector('kbd')!.textContent).toBe('Shift+Tab');
+    expect(item('Toggle comment').querySelector('kbd')!.textContent).toBe('Ctrl+/');
+    setup('mac');
+    expect(item('De-indent').querySelector('kbd')!.textContent).toBe('\u21e7Tab');
+    expect(item('Toggle comment').querySelector('kbd')!.textContent).toBe('\u2318/');
+  });
   it('use Cmd on a Mac', () => {
     setup('mac');
     expect(item('Undo').querySelector('kbd')!.textContent).toBe('⌘Z');
@@ -92,7 +96,7 @@ describe('choosing an item', () => {
       expect(editor.applyTool).toHaveBeenCalledWith(el.dataset.tool);
       expect($('edit-menu-list').hidden).toBe(true);
     }
-    expect(items().filter((i) => i.dataset.tool).map((i) => i.dataset.tool)).toEqual(['indent', 'dedent', 'comment', 'uncomment', 'duplicate', 'moveUp', 'moveDown', 'delete']);
+    expect(items().filter((i) => i.dataset.tool).map((i) => i.dataset.tool)).toEqual(['indent', 'dedent', 'toggleComment']);
   });
   it('runs the browser command of each Undo, Redo, Cut, Copy and Select all item', () => {
     for (const el of items().filter((i) => i.dataset.command)) {
@@ -125,30 +129,11 @@ describe('choosing an item', () => {
     await flush();
     expect($('edit-notice').textContent).toBe('Your browser does not let a button paste. Press ⌘V.');
   });
-  it('says how many characters were fixed and lines tidied, or that there was nothing to do', () => {
-    $('btn-edit-menu').click();
-    item('Fix special').click();
-    expect($('edit-notice').textContent).toBe('Fixed 3 characters.');
-    editor.fixSpecialCharacters.mockReturnValue(1);
-    $('btn-edit-menu').click();
-    item('Fix special').click();
-    expect($('edit-notice').textContent).toBe('Fixed 1 character.');
-    editor.fixSpecialCharacters.mockReturnValue(0);
-    $('btn-edit-menu').click();
-    item('Fix special').click();
-    expect($('edit-notice').textContent).toBe('No special characters to fix.');
-    $('btn-edit-menu').click();
-    item('Tidy').click();
-    expect($('edit-notice').textContent).toBe('Tidied 1 line.');
-    editor.tidyWhitespace.mockReturnValue(0);
-    $('btn-edit-menu').click();
-    item('Tidy').click();
-    expect($('edit-notice').textContent).toBe('Nothing to tidy.');
-  });
   it('hides the notice after a few seconds', () => {
     vi.useFakeTimers();
+    editor.command.mockReturnValue(false);
     $('btn-edit-menu').click();
-    item('Fix special').click();
+    item('Copy').click();
     expect($('edit-notice').hidden).toBe(false);
     vi.advanceTimersByTime(4001);
     expect($('edit-notice').hidden).toBe(true);
@@ -159,39 +144,6 @@ describe('choosing an item', () => {
     $('btn-edit-menu').click();
     item('Settings').click();
     expect(gear).toHaveBeenCalled();
-  });
-});
-
-describe('Go to line', () => {
-  const open = () => { $('btn-edit-menu').click(); item('Go to line').click(); };
-  const submit = (value: string) => { ($('goto-line') as HTMLInputElement).value = value; $('goto-dialog').querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true })); };
-
-  it('opens a dialog with the line number box focused', () => {
-    open();
-    expect($('goto-dialog').style.display).toBe('flex');
-    expect(document.activeElement).toBe($('goto-line'));
-  });
-  it('goes to the line and closes', () => {
-    open();
-    submit('12');
-    expect(editor.goToLine).toHaveBeenCalledWith(12);
-    expect($('goto-dialog').style.display).toBe('none');
-  });
-  it('says so, and stays open, for a number that is not a line', () => {
-    open();
-    submit('0');
-    expect($('goto-error').hidden).toBe(false);
-    expect($('goto-dialog').style.display).toBe('flex');
-  });
-  it('closes with Escape, back to the menu button, and starts clean next time', () => {
-    open();
-    submit('0');
-    key('Escape');
-    expect($('goto-dialog').style.display).toBe('none');
-    expect(document.activeElement).toBe($('btn-edit-menu'));
-    open();
-    expect($('goto-error').hidden).toBe(true);
-    expect(($('goto-line') as HTMLInputElement).value).toBe('');
   });
 });
 
@@ -222,12 +174,10 @@ describe('the keyboard shortcuts list', () => {
 });
 
 describe('a read-only pad', () => {
-  it('offers only what does not change the code: Copy, Select all, Go to line, Settings and the shortcuts', () => {
+  it('offers only what does not change the code: Copy, Select all, Settings and the shortcuts', () => {
     editor.isReadOnly = true;
     $('btn-edit-menu').click();
-    const enabled = items().filter((i) => !i.disabled).map((i) => i.textContent!.replace(/\s+/g, ' ').trim().split(' ').slice(0, 2).join(' '));
-    expect(enabled).toEqual(['Copy Ctrl+C', 'Select all', 'Go to', 'Settings…', 'Keyboard shortcuts…'].map((x, i) => enabled[i]));
-    expect(items().filter((i) => !i.disabled)).toHaveLength(5);
+    expect(items().filter((i) => !i.disabled).map((i) => i.dataset.command ?? i.dataset.action)).toEqual(['copy', 'selectAll', 'settings', 'shortcuts']);
     expect(items().filter((i) => i.disabled).every((i) => !i.hasAttribute('data-readonly-ok'))).toBe(true);
     items().find((i) => i.dataset.tool === 'indent')!.click();
     expect(editor.applyTool).not.toHaveBeenCalled();

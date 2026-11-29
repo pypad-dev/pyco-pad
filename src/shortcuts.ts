@@ -29,9 +29,10 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'paste', name: 'Paste', mac: '⌘V', other: 'Ctrl+V' },
   { id: 'selectAll', name: 'Select all', mac: '⌘A', other: 'Ctrl+A' },
   { id: 'indent', name: 'Indent (the lines selected, or four spaces)', mac: 'Tab', other: 'Tab' },
+  { id: 'dedent', name: 'De-indent', mac: '⇧Tab', other: 'Shift+Tab' },
+  { id: 'toggleComment', name: 'Toggle comment', mac: '⌘/', other: 'Ctrl+/' },
   { id: 'run', name: 'Run the code', mac: '⌘↵ or ⇧↵', other: 'Ctrl+Enter or Shift+Enter' },
-  { id: 'leave', name: 'Leave the editor (keyboard users)', mac: 'Esc, then Tab', other: 'Esc, then Tab' },
-  { id: 'back', name: 'Move back out of the editor', mac: '⇧Tab', other: 'Shift+Tab' },
+  { id: 'leave', name: 'Leave the editor (keyboard users)', mac: 'Esc, then Tab or ⇧Tab', other: 'Esc, then Tab or Shift+Tab' },
 ];
 
 export function shortcutLabel(id: string, platform: Platform = platformOf()): string {

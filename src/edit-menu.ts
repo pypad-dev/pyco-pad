@@ -6,14 +6,10 @@ interface MenuEditor {
   applyTool(tool: Tool): void;
   command(name: 'cut' | 'copy' | 'undo' | 'redo' | 'selectAll'): boolean;
   pasteFromClipboard(): Promise<boolean>;
-  fixSpecialCharacters(): number;
-  tidyWhitespace(): number;
-  goToLine(n: number): number | null;
 }
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 const FOCUSABLE = 'button:not(:disabled), input, select, textarea, a[href]';
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** A small modal dialog: opens over the page, keeps the Tab key inside it, closes with Escape, its close button or a click outside, and gives the focus back. */
 function makeDialog(overlay: HTMLElement, firstFocus: () => HTMLElement, returnTo: () => HTMLElement) {
@@ -39,7 +35,7 @@ function makeDialog(overlay: HTMLElement, firstFocus: () => HTMLElement, returnT
   };
 }
 
-// The hamburger menu in the toolbar: the editing aids for the code (edit-tools.ts, docs/EDITOR.md), and a way to the settings and the shortcuts.
+// The hamburger menu in the toolbar: the clipboard and editing aids for the code (edit-tools.ts, docs/EDITOR.md), and a way to the settings and the shortcuts.
 // A menu button as assistive technology expects: it opens with Enter, Space or a click, the arrow keys move, Escape closes and returns to the button.
 // It does not replace the browser's right-click menu, where students look for Cut, Copy and Paste.
 export function setupEditMenu(editor: MenuEditor, platform: Platform = platformOf()) {
@@ -58,21 +54,6 @@ export function setupEditMenu(editor: MenuEditor, platform: Platform = platformO
     clearTimeout(noticeTimer);
     noticeTimer = setTimeout(() => { notice.hidden = true; }, 4000);
   };
-
-  // Go to line
-  const gotoLine = $('goto-line') as HTMLInputElement;
-  const gotoError = $('goto-error');
-  const gotoDialog = makeDialog($('goto-dialog'), () => gotoLine, () => button);
-  $('goto-dialog').querySelector('form')!.addEventListener('submit', (e) => {
-    e.preventDefault();
-    if (editor.goToLine(Number(gotoLine.value)) === null) {
-      gotoError.textContent = 'Enter a line number, 1 or more.';
-      gotoError.hidden = false;
-      gotoLine.focus();
-    } else {
-      gotoDialog.close(false); // (the editor has the focus, on the line)
-    }
-  });
 
   // Keyboard shortcuts
   const shortcutsBody = ($('shortcuts-table') as HTMLTableElement).tBodies[0];
@@ -109,9 +90,6 @@ export function setupEditMenu(editor: MenuEditor, platform: Platform = platformO
       case 'paste':
         if (!(await editor.pasteFromClipboard())) notify(`Your browser does not let a button paste. Press ${shortcutLabel('paste', platform)}.`);
         break;
-      case 'fix': { const n = editor.fixSpecialCharacters(); notify(n ? `Fixed ${plural(n, 'character')}.` : 'No special characters to fix.'); break; }
-      case 'tidy': { const n = editor.tidyWhitespace(); notify(n ? `Tidied ${plural(n, 'line')}.` : 'Nothing to tidy.'); break; }
-      case 'goto': gotoLine.value = ''; gotoError.hidden = true; gotoDialog.open(); break;
       case 'settings': $('btn-config').click(); break;
       case 'shortcuts': shortcutsDialog.open(); break;
     }

@@ -1,7 +1,7 @@
 import { highlightPython } from './highlight';
 import { cleanPaste } from './paste';
 import { PanelLayout } from './layout';
-import { INDENT, applyTool, fixSpecialCharacters, lineBounds, lineStart, tidyWhitespace, type Tool } from './edit-tools';
+import { INDENT, applyTool, lineStart, type Tool } from './edit-tools';
 
 // Above this size the colouring is skipped so a huge paste can never stall the page.
 const MAX_HIGHLIGHT_CHARS = 200_000;
@@ -129,51 +129,6 @@ export class Editor {
     if (change.replacement) this.insertTextAtCursor(change.replacement);
     else this.deleteSelectedText();
     this.editing.setSelectionRange(change.selStart, change.selEnd);
-  }
-
-  /**
-   * Replaces the selected text (all of it when nothing is selected) with what `change` makes of it, as typing, so Undo takes it back in one step.
-   * Gives how many characters or lines it changed.
-   */
-  private rewrite(change: (text: string) => { text: string; count: number }): number {
-    if (this.isReadOnly) return 0;
-    const ta = this.editing;
-    const whole = ta.selectionStart === ta.selectionEnd;
-    const from = whole ? 0 : ta.selectionStart;
-    const to = whole ? ta.value.length : ta.selectionEnd;
-    const { text, count } = change(ta.value.slice(from, to));
-    if (!count) return 0;
-    const caret = whole ? from + change(ta.value.slice(from, ta.selectionStart)).text.length : 0; // (where the caret falls once the text before it is changed)
-    ta.focus();
-    ta.setSelectionRange(from, to);
-    if (text) this.insertTextAtCursor(text);
-    else this.deleteSelectedText();
-    if (whole) ta.setSelectionRange(caret, caret);
-    else ta.setSelectionRange(from, from + text.length);
-    return count;
-  }
-
-  /** Changes look-alike characters (a non-breaking space, curly quotes, a dash) to the ones Python reads. Gives how many it changed. */
-  public fixSpecialCharacters(): number {
-    return this.rewrite(fixSpecialCharacters);
-  }
-
-  /** Turns leading tabs into spaces and removes spaces at the ends of lines. Gives how many lines it changed. */
-  public tidyWhitespace(): number {
-    return this.rewrite(tidyWhitespace);
-  }
-
-  /** Selects line `n` (counting from 1) and scrolls it to the middle. Gives the line it went to, or null if `n` is not a line. */
-  public goToLine(n: number): number | null {
-    const bounds = lineBounds(this.editing.value, n);
-    if (!bounds) return null;
-    const ta = this.editing;
-    ta.focus();
-    ta.setSelectionRange(bounds.start, bounds.end);
-    const lineHeight = parseFloat(getComputedStyle(ta).lineHeight) || 20;
-    ta.scrollTop = Math.max(0, (bounds.line - 1) * lineHeight - ta.clientHeight / 2 + lineHeight);
-    this.syncScroll();
-    return bounds.line;
   }
 
   /** The browser's own Cut, Copy, Undo, Redo and Select all, for a button. Each says whether the browser did it. */
@@ -330,10 +285,17 @@ export class Editor {
   private handleKeyDown(e: KeyboardEvent) {
     if (this.isReadOnly) return;
 
-    // Tab indents. Escape then Tab, or Shift+Tab, moves focus on instead, so keyboard users are never trapped.
+    // Tab indents and Shift+Tab de-indents, as in a code editor. So keyboard users are never trapped, Escape then Tab (or Shift+Tab) moves the focus on instead.
     if (e.key === "Escape") { this.tabLeavesEditor = true; return; }
-    if (e.key === "Tab" && (e.shiftKey || this.tabLeavesEditor)) { this.tabLeavesEditor = false; return; }
+    if (e.key === "Tab" && this.tabLeavesEditor) { this.tabLeavesEditor = false; return; }
     if (!["Shift", "Control", "Alt", "Meta"].includes(e.key)) this.tabLeavesEditor = false;
+
+    // Ctrl+/ (Cmd+/ on a Mac) comments the lines, or takes the comment off if they all have one. (Shift may be needed to type / on some keyboards, so it is not checked.)
+    if (e.key === "/" && (e.ctrlKey || e.metaKey) && !e.altKey) {
+        e.preventDefault();
+        this.applyTool('toggleComment');
+        return;
+    }
     
     const textarea = this.editing;
     const val = textarea.value;
@@ -342,8 +304,9 @@ export class Editor {
 
     if (e.key === "Tab") {
         e.preventDefault();
-        // With text selected, Tab indents its lines: it never replaces the selection with spaces
-        if (start !== end) this.applyTool('indent');
+        if (e.shiftKey) this.applyTool('dedent');
+        // With text selected, Tab indents the lines the selection touches: it never replaces the selection with spaces
+        else if (start !== end) this.applyTool('indent');
         else this.insertTextAtCursor(INDENT);
     }
     else if (e.key === "Backspace") {

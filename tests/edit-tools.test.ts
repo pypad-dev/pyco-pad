@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyTool, fixSpecialCharacters, lineBounds, lineRange, lineStart, tidyWhitespace, type Tool } from '../src/edit-tools';
+import { applyTool, lineRange, lineStart, type Tool } from '../src/edit-tools';
 
 // Applies a tool the way the editor does (replace the range), and reads the selection from the result.
 function run(tool: Tool, text: string, a: number, b = a) {
@@ -122,115 +122,31 @@ describe('uncomment', () => {
   });
 });
 
-describe('duplicate line', () => {
-  it('puts a copy of the selected lines below them and moves the selection to the copy', () => {
-    const r = run('duplicate', 'a\nb\nc', 2, 3)!;
-    expect(r.text).toBe('a\nb\nb\nc');
-    expect(r.selected).toBe('b');
+describe('toggle comment', () => {
+  it('comments lines when any line with something on it is not a comment', () => {
+    expect(run('toggleComment', 'a\n# b\nc', 0, 7)!.text).toBe('# a\n# # b\n# c');
   });
-  it('duplicates several lines as a block', () => {
-    expect(run('duplicate', 'a\nb\nc', 0, 3)!.text).toBe('a\nb\na\nb\nc');
+  it('takes the comment off when every line with something on it is a comment, and blank lines do not count', () => {
+    expect(run('toggleComment', '# a\n\n    # b', 0, 12)!.text).toBe('a\n\n    b');
   });
-  it('moves a caret to the same place in the copy', () => {
-    const r = run('duplicate', 'ab\ncd', 1)!;
-    expect(r.text).toBe('ab\nab\ncd');
-    expect(r.caret).toBe(4);
+  it('toggles twice back to the original', () => {
+    const code = 'def f(x):\n    return x\n\nprint(f(1))';
+    const once = applyTool('toggleComment', code, 0, code.length)!;
+    const text = code.slice(0, once.from) + once.replacement + code.slice(once.to);
+    expect(text).toBe('# def f(x):\n#     return x\n\n# print(f(1))');
+    const twice = applyTool('toggleComment', text, once.selStart, once.selEnd)!;
+    expect(text.slice(0, twice.from) + twice.replacement + text.slice(twice.to)).toBe(code);
   });
-  it('works on the last line, which has no newline after it', () => {
-    expect(run('duplicate', 'a\nb', 3)!.text).toBe('a\nb\nb');
+  it('works on the caret\'s line, keeping the caret on the same character', () => {
+    const on = run('toggleComment', 'print(x)', 6)!;
+    expect(on.text).toBe('# print(x)');
+    expect(on.caret).toBe(8);
+    const off = run('toggleComment', '# print(x)', 8)!;
+    expect(off.text).toBe('print(x)');
+    expect(off.caret).toBe(6);
   });
-});
-
-describe('move line', () => {
-  it('moves the selected lines up past the line above, and keeps them selected', () => {
-    const r = run('moveUp', 'a\nb\nc', 2, 3)!;
-    expect(r.text).toBe('b\na\nc');
-    expect(r.selected).toBe('b');
-  });
-  it('moves them down past the line below', () => {
-    const r = run('moveDown', 'a\nb\nc', 0, 1)!;
-    expect(r.text).toBe('b\na\nc');
-    expect(r.selected).toBe('a');
-  });
-  it('moves a block of lines as one', () => {
-    expect(run('moveDown', 'a\nb\nc\nd', 0, 3)!.text).toBe('c\na\nb\nd');
-    expect(run('moveUp', 'a\nb\nc\nd', 4, 7)!.text).toBe('a\nc\nd\nb'); // (c and d, selected, go above b)
-  });
-  it('keeps a caret on the same character of the line that moved', () => {
-    expect(run('moveUp', 'ab\ncd', 4)!.caret).toBe(1);
-    expect(run('moveDown', 'ab\ncd', 1)!.caret).toBe(4);
-  });
-  it('does nothing at the top or the bottom', () => {
-    expect(run('moveUp', 'a\nb', 0)).toBeNull();
-    expect(run('moveDown', 'a\nb', 3)).toBeNull();
-  });
-  it('is undone by moving back', () => {
-    const code = 'a\n  b\n\nc';
-    const down = applyTool('moveDown', code, 2, 5)!;
-    const text = code.slice(0, down.from) + down.replacement + code.slice(down.to);
-    const up = applyTool('moveUp', text, down.selStart, down.selEnd)!;
-    expect(text.slice(0, up.from) + up.replacement + text.slice(up.to)).toBe(code);
-  });
-});
-
-describe('delete line', () => {
-  it('removes the lines and their line break', () => {
-    expect(run('delete', 'a\nb\nc', 2)!.text).toBe('a\nc');
-    expect(run('delete', 'a\nb\nc', 0, 3)!.text).toBe('c');
-  });
-  it('removes the last line with the break before it, so no empty line is left behind', () => {
-    expect(run('delete', 'a\nb\nc', 5)!.text).toBe('a\nb');
-  });
-  it('empties a text of one line, and does nothing to an empty text', () => {
-    expect(run('delete', 'only', 2)!.text).toBe('');
-    expect(run('delete', '', 0)).toBeNull();
-  });
-  it('puts the caret at the start of the line that took its place', () => {
-    expect(run('delete', 'a\nbcd\nef', 3)!.caret).toBe(2);
-  });
-});
-
-describe('fix special characters', () => {
-  it('turns a non-breaking space and other odd spaces into a space', () => {
-    expect(fixSpecialCharacters('if\u00a0x:\n\u00a0\u00a0\u00a0\u00a0y\u2003=\u30001')).toEqual({ text: 'if x:\n    y = 1', count: 7 });
-  });
-  it('turns curly quotes into straight ones', () => {
-    expect(fixSpecialCharacters('print(\u201chi\u201d, \u2018a\u2019)')).toEqual({ text: 'print("hi", \'a\')', count: 4 });
-  });
-  it('turns dashes and the minus sign into a hyphen, and an ellipsis into three dots', () => {
-    expect(fixSpecialCharacters('5 \u2013 3 \u2014 2 \u2212 1 \u2026')).toEqual({ text: '5 - 3 - 2 - 1 ...', count: 4 });
-  });
-  it('removes invisible characters', () => {
-    expect(fixSpecialCharacters('pri\u200bnt\ufeff("x")')).toEqual({ text: 'print("x")', count: 2 });
-  });
-  it('changes nothing, and says so, when there is nothing to fix; accents and emoji stay', () => {
-    const text = 'print("caf\u00e9 \ud83d\ude00")';
-    expect(fixSpecialCharacters(text)).toEqual({ text, count: 0 });
-  });
-});
-
-describe('tidy whitespace', () => {
-  it('turns leading tabs into four spaces each and removes spaces at the end of lines', () => {
-    expect(tidyWhitespace('if x:\t\n\tprint(1)  \n\t\tprint(2)')).toEqual({ text: 'if x:\n    print(1)\n        print(2)', count: 3 });
-  });
-  it('leaves a tab inside a line alone', () => {
-    expect(tidyWhitespace('x = "a\tb"')).toEqual({ text: 'x = "a\tb"', count: 0 });
-  });
-  it('counts only the lines it changed', () => {
-    expect(tidyWhitespace('a\nb \nc').count).toBe(1);
-  });
-});
-
-describe('go to line', () => {
-  it('finds the start and end of a line, counting from 1', () => {
-    expect(lineBounds('ab\ncde\nf', 2)).toEqual({ start: 3, end: 6, line: 2 });
-    expect(lineBounds('ab\ncde\nf', 1)).toEqual({ start: 0, end: 2, line: 1 });
-  });
-  it('goes to the last line for a number past the end', () => {
-    expect(lineBounds('ab\ncde\nf', 99)).toEqual({ start: 7, end: 8, line: 3 });
-  });
-  it('is nothing for a number that is not a line', () => {
-    for (const n of [0, -1, NaN, Infinity]) expect(lineBounds('a', n)).toBeNull();
+  it('does nothing to blank lines', () => {
+    expect(run('toggleComment', '\n  \n', 0, 4)).toBeNull();
   });
 });
 
