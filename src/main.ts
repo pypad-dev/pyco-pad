@@ -6,6 +6,7 @@ import { AnswerPanel } from './answer-panel';
 import { statusView } from './status';
 import { decode } from './code-image/format';
 import { readVersion } from './version';
+import { setupEditMenu } from './edit-menu';
 import { FONT_SIZE_KEY, clampFontSize, ptToPx, readSavedFontSize } from './font-size';
 import type { HostMessage } from './types';
 
@@ -176,6 +177,27 @@ themeSelect.addEventListener('change', () => {
     }
 });
 
+// Plain editor: no syntax colours, the code is the textarea's own text. Kept like the theme.
+const plainCheckbox = document.getElementById('plain-editor') as HTMLInputElement;
+let savedPlain = false;
+try {
+    savedPlain = localStorage.getItem('py_ide_plain') === 'true';
+} catch (e) {
+    console.warn('Cannot read plain editor setting from localStorage:', e);
+}
+plainCheckbox.checked = savedPlain;
+editor.setPlain(savedPlain);
+plainCheckbox.addEventListener('change', () => {
+    editor.setPlain(plainCheckbox.checked);
+    try {
+        localStorage.setItem('py_ide_plain', String(plainCheckbox.checked));
+    } catch (e) {
+        console.warn('Cannot save plain editor setting to localStorage:', e);
+    }
+});
+
+setupEditMenu(editor);
+
 // 2. Font Size Persistence & Height Scaling
 let currentFontSize = readSavedFontSize(localStorage);
 
@@ -200,20 +222,22 @@ function notifyHeightBasedOnRows() {
 let versionRead = false;
 btnConfig.addEventListener('click', () => {
     settingsModal.style.display = 'flex';
+    themeSelect.focus(); // (so the keyboard is in the panel: Escape closes it, and the focus goes back to the gear)
     if (!versionRead) { // (asked for when first wanted, not on every load)
         versionRead = true;
         readVersion().then((version) => { (document.getElementById('app-version') as HTMLElement).textContent = version; });
     }
 });
 
-btnCloseSettings.addEventListener('click', () => {
+const closeSettings = () => {
     settingsModal.style.display = 'none';
-});
+    btnConfig.focus(); // (it can be opened from the menu too, which is closed by then)
+};
+btnCloseSettings.addEventListener('click', closeSettings);
+settingsModal.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSettings(); });
 
 settingsModal.addEventListener('click', (e) => {
-    if (e.target === settingsModal) {
-        settingsModal.style.display = 'none';
-    }
+    if (e.target === settingsModal) closeSettings();
 });
 
 // Only a change made with the buttons is saved, so an untouched pad follows whatever the default is.

@@ -306,3 +306,221 @@ describe('Editor keeping the colour layer matched to the text', () => {
   });
 });
 
+describe('Editor edit tools', () => {
+  const key = (target: HTMLElement, k: string, init: KeyboardEventInit = {}) => {
+    const ev = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init });
+    target.dispatchEvent(ev);
+    return ev;
+  };
+  const setup = async (text: string, a: number, b = a) => {
+    const editor = await makeEditor();
+    const ta = $<HTMLTextAreaElement>('editing');
+    editor.setValue(text);
+    ta.setSelectionRange(a, b);
+    return { editor, ta };
+  };
+
+  it('indents the selected lines, keeps them selected and redraws the layer', async () => {
+    const { editor, ta } = await setup('a\nb\nc', 0, 3);
+    editor.applyTool('indent');
+    expect(ta.value).toBe('    a\n    b\nc');
+    expect([ta.selectionStart, ta.selectionEnd]).toEqual([0, 11]);
+    expect(overlay()).toBe(expectedOverlay(ta.value));
+  });
+  it('de-indents, comments and uncomments', async () => {
+    const { editor, ta } = await setup('    a\n    b', 0, 11);
+    editor.applyTool('comment');
+    expect(ta.value).toBe('    # a\n    # b');
+    editor.applyTool('uncomment');
+    expect(ta.value).toBe('    a\n    b');
+    editor.applyTool('dedent');
+    expect(ta.value).toBe('a\nb');
+  });
+  it('tells the page when the text changes, as typing does (so it is saved)', async () => {
+    const { editor, ta } = await setup('x', 0);
+    let inputs = 0;
+    ta.addEventListener('input', () => inputs++);
+    editor.applyTool('indent');
+    expect(inputs).toBeGreaterThan(0);
+  });
+  it('does nothing in a read-only editor', async () => {
+    const { editor, ta } = await setup('x', 0);
+    editor.setReadOnly(true);
+    editor.applyTool('indent');
+    expect(ta.value).toBe('x');
+  });
+
+  it('Tab with several lines selected indents them, and does not replace them with spaces', async () => {
+    const { ta } = await setup('one\ntwo\nthree', 0, 7);
+    key(ta, 'Tab');
+    expect(ta.value).toBe('    one\n    two\nthree');
+  });
+  it('Tab with part of a line selected indents that line, and keeps the selected word', async () => {
+    const { ta } = await setup('total = 1', 0, 5);
+    key(ta, 'Tab');
+    expect(ta.value).toBe('    total = 1');
+  });
+  it('Tab with nothing selected still inserts four spaces', async () => {
+    const { ta } = await setup('x', 1);
+    key(ta, 'Tab');
+    expect(ta.value).toBe('x    ');
+  });
+  it('Enter at the very start of the text does not take the indentation of a later line', async () => {
+    const { ta } = await setup('\n    x = 1', 0);
+    key(ta, 'Enter');
+    expect(ta.value).toBe('\n\n    x = 1');
+  });
+});
+
+describe('Editor plain mode', () => {
+  const key = (target: HTMLElement, k: string) => target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+
+  it('shows the code as the textarea\'s own text: the colour layer is empty and the body says so', async () => {
+    const editor = await makeEditor();
+    editor.setValue('for x in y:\n    pass');
+    editor.setPlain(true);
+    expect(document.body.classList.contains('plain-editor')).toBe(true);
+    expect(overlay()).toBe('');
+    expect(editor.getValue()).toBe('for x in y:\n    pass');
+  });
+  it('keeps the line numbers, and keeps Tab and typing working', async () => {
+    const editor = await makeEditor();
+    const ta = $<HTMLTextAreaElement>('editing');
+    editor.setPlain(true);
+    editor.setValue('a\nb\nc');
+    expect($('line-numbers').textContent).toBe('1\n2\n3\n');
+    ta.setSelectionRange(0, 0);
+    key(ta, 'Tab');
+    expect(ta.value).toBe('    a\nb\nc');
+    expect(overlay()).toBe('');
+  });
+  it('does not try to repair a layer it is not drawing', async () => {
+    const editor = await makeEditor();
+    editor.setPlain(true);
+    editor.setValue('x');
+    $<HTMLTextAreaElement>('editing').value = 'y';
+    expect(editor.reconcile()).toBe(false);
+  });
+  it('draws the colours again when switched back', async () => {
+    const editor = await makeEditor();
+    editor.setValue('for x in y:');
+    editor.setPlain(true);
+    editor.setPlain(false);
+    expect(document.body.classList.contains('plain-editor')).toBe(false);
+    expect(overlay()).toBe('for x in y:');
+    expect($('highlighting-content').innerHTML).toContain('token-keyword');
+  });
+});
+
+describe('Editor fixing and tidying text', () => {
+  const setup = async (text: string, a = 0, b = a) => {
+    const editor = await makeEditor();
+    const ta = $<HTMLTextAreaElement>('editing');
+    editor.setValue(text);
+    ta.setSelectionRange(a, b);
+    return { editor, ta };
+  };
+
+  it('fixes special characters in all the text when nothing is selected, and says how many', async () => {
+    const { editor, ta } = await setup('print(\u201chi\u201d)\u00a0', 3);
+    expect(editor.fixSpecialCharacters()).toBe(3);
+    expect(ta.value).toBe('print("hi") ');
+    expect(overlay()).toBe(expectedOverlay(ta.value));
+  });
+  it('fixes only the selection when something is selected', async () => {
+    const { editor, ta } = await setup('\u201ca\u201d \u201cb\u201d', 0, 3);
+    expect(editor.fixSpecialCharacters()).toBe(2);
+    expect(ta.value).toBe('"a" \u201cb\u201d');
+    expect([ta.selectionStart, ta.selectionEnd]).toEqual([0, 3]);
+  });
+  it('keeps the caret where it was in the text after it is fixed', async () => {
+    const { editor, ta } = await setup('\u201cab\u201d', 3);
+    editor.fixSpecialCharacters();
+    expect(ta.value).toBe('"ab"');
+    expect(ta.selectionStart).toBe(3);
+  });
+  it('changes nothing, and gives 0, when there is nothing to fix', async () => {
+    const { editor, ta } = await setup('print("hi")');
+    expect(editor.fixSpecialCharacters()).toBe(0);
+    expect(ta.value).toBe('print("hi")');
+  });
+  it('tidies tabs and trailing spaces, and does nothing in a read-only editor', async () => {
+    const { editor, ta } = await setup('if x:  \n\ty = 1');
+    editor.setReadOnly(true);
+    expect(editor.tidyWhitespace()).toBe(0);
+    editor.setReadOnly(false);
+    expect(editor.tidyWhitespace()).toBe(2);
+    expect(ta.value).toBe('if x:\n    y = 1');
+  });
+});
+
+describe('Editor go to line, clipboard buttons and Backspace', () => {
+  it('goes to a line, selecting it', async () => {
+    const editor = await makeEditor();
+    const ta = $<HTMLTextAreaElement>('editing');
+    editor.setValue('one\ntwo\nthree');
+    expect(editor.goToLine(2)).toBe(2);
+    expect(ta.value.slice(ta.selectionStart, ta.selectionEnd)).toBe('two');
+    expect(editor.goToLine(99)).toBe(3);
+    expect(editor.goToLine(0)).toBeNull();
+  });
+  it('runs the browser\'s own commands for the buttons, and says if the browser did not', async () => {
+    const editor = await makeEditor();
+    editor.setValue('x');
+    $<HTMLTextAreaElement>('editing').setSelectionRange(0, 1);
+    const calls: string[] = [];
+    (document as any).execCommand = (name: string) => { calls.push(name); return name !== 'redo'; };
+    expect(editor.command('copy')).toBe(true);
+    expect(editor.command('redo')).toBe(false);
+    expect(calls).toEqual(['copy', 'redo']);
+    delete (document as any).execCommand;
+    expect(editor.command('undo')).toBe(false);
+  });
+  it('does not call it a refusal when Cut or Copy has nothing selected', async () => {
+    const editor = await makeEditor();
+    editor.setValue('x');
+    (document as any).execCommand = () => false; // (the browser would say no to an empty selection)
+    expect(editor.command('copy')).toBe(true);
+    expect(editor.command('cut')).toBe(true);
+    expect(editor.command('undo')).toBe(false);
+  });
+  it('lets a read-only editor copy and select all, but not cut or undo', async () => {
+    const editor = await makeEditor();
+    editor.setValue('x');
+    editor.setReadOnly(true);
+    (document as any).execCommand = () => true;
+    expect(editor.command('copy')).toBe(true);
+    expect(editor.command('selectAll')).toBe(true);
+    expect(editor.command('cut')).toBe(false);
+    expect(editor.command('undo')).toBe(false);
+  });
+  it('pastes from the clipboard with invisible characters removed', async () => {
+    const editor = await makeEditor();
+    const ta = $<HTMLTextAreaElement>('editing');
+    editor.setValue('a');
+    ta.setSelectionRange(1, 1);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText: () => Promise.resolve('b\u200bc') } });
+    expect(await editor.pasteFromClipboard()).toBe(true);
+    expect(ta.value).toBe('abc');
+  });
+  it('says so when the browser will not let the page read the clipboard', async () => {
+    const editor = await makeEditor();
+    editor.setValue('a');
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText: () => Promise.reject(new DOMException('no', 'NotAllowedError')) } });
+    expect(await editor.pasteFromClipboard()).toBe(false);
+    expect($<HTMLTextAreaElement>('editing').value).toBe('a');
+  });
+  it('Backspace over indentation removes four spaces, but Ctrl or Cmd+Backspace is left to the browser', async () => {
+    const editor = await makeEditor();
+    const ta = $<HTMLTextAreaElement>('editing');
+    const back = (init: KeyboardEventInit = {}) => { const e = new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true, ...init }); ta.dispatchEvent(e); return e; };
+    editor.setValue('        x');
+    ta.setSelectionRange(8, 8);
+    expect(back({ ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(back({ metaKey: true }).defaultPrevented).toBe(false);
+    expect(back({ altKey: true }).defaultPrevented).toBe(false);
+    expect(back().defaultPrevented).toBe(true);
+    expect(ta.value).toBe('    x');
+  });
+});
+

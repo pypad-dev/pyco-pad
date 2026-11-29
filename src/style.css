@@ -456,6 +456,74 @@ body.is-embedded .container {
   opacity: 0.6;
 }
 
+/* Plain editor (a setting): the code is the textarea's own text, with no colour layer under it to keep in step. */
+body.plain-editor #highlighting { display: none; }
+body.plain-editor #editing { color: var(--text-main); background-color: var(--bg-panel); }
+
+/* The edit tools menu, from the hamburger before the logo. The button is a cell as tall as the toolbar, against its left edge (it cancels the
+   toolbar's side padding), so it is not a small button nudged in from the rounded corner; the page's rounded corner clips it. */
+.toolbar-left { align-self: stretch; }
+.edit-menu { position: relative; display: flex; align-self: stretch; margin-left: -15px; }
+#btn-edit-menu {
+  align-self: stretch;
+  height: auto;
+  /* The same width as the line numbers' column (two digits plus its padding and border, in the code font at the code's size), so the
+     cell's right edge and the gutter's line up below it at any font size. The gutter grows past 99 lines; this does not. */
+  box-sizing: border-box;
+  width: calc(2ch + 11px);
+  justify-content: center;
+  font-family: var(--font-code);
+  font-size: 1em;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--border-toolbar);
+  border-radius: 0;
+  background: transparent;
+  transition: background-color 0.2s ease; /* (not the width: it follows the gutter at once when the font size changes) */
+}
+#btn-edit-menu:hover, #btn-edit-menu[aria-expanded="true"] { background-color: var(--btn-bg-hover); }
+#edit-menu-list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 4px;
+  z-index: 30;
+  min-width: 11em;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background-color: var(--bg-toolbar);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+#edit-menu-list[hidden] { display: none; }
+#edit-menu-list { max-height: calc(100vh - 52px); overflow-y: auto; } /* a short frame scrolls the menu instead of cutting it off */
+#edit-menu-list hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--border-color); }
+#edit-notice { padding: 4px 12px; font-size: 0.85em; background-color: var(--bg-header); color: var(--text-main); border-bottom: 1px solid var(--border-color); }
+#edit-notice[hidden] { display: none; }
+#goto-line { width: 6em; }
+#goto-error { margin: 0 0 8px; font-size: 0.85em; color: #f48771; }
+#goto-error[hidden] { display: none; }
+#shortcuts-dialog .modal-content { width: min(360px, 92vw); }
+#shortcuts-dialog .modal-body { max-height: 70vh; overflow-y: auto; }
+#shortcuts-table { border-collapse: collapse; width: 100%; font-size: 0.9em; }
+#shortcuts-table td { padding: 4px 0; vertical-align: top; }
+#shortcuts-table td:last-child { text-align: right; padding-left: 12px; white-space: nowrap; }
+#shortcuts-table kbd { font-family: var(--font-code); }
+#edit-menu-list button {
+  width: 100%;
+  height: auto;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border: 0;
+  background: transparent;
+  white-space: nowrap;
+}
+#edit-menu-list button:hover:not(:disabled),
+#edit-menu-list button:focus-visible { background-color: var(--btn-bg-hover); }
+#edit-menu-list kbd { font-family: var(--font-code); font-size: 0.85em; opacity: 0.7; }
+
 /* SYNTAX HIGHLIGHTING COLORS */
 .token-keyword { color: var(--token-keyword); }
 .token-string { color: var(--token-string); }

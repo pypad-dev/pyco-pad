@@ -128,7 +128,7 @@ describe('the helper the pad opens with', () => {
       const attribute = match![1].replace(/&amp;/g, '&'); // what the browser hands the script
       expect(readPayload(attribute)).toEqual({ ok: true, code: source.replace(/^\n+|\n+$/g, ''), alt });
     }
-  });
+}, 30000); // (it starts Python itself, which is slow when the other tests are running)
 });
 
 describe('drawing the code images of a page', () => {

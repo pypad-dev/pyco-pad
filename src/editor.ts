@@ -1,6 +1,7 @@
 import { highlightPython } from './highlight';
 import { cleanPaste } from './paste';
 import { PanelLayout } from './layout';
+import { INDENT, applyTool, fixSpecialCharacters, lineBounds, lineStart, tidyWhitespace, type Tool } from './edit-tools';
 
 // Above this size the colouring is skipped so a huge paste can never stall the page.
 const MAX_HIGHLIGHT_CHARS = 200_000;
@@ -16,6 +17,8 @@ export class Editor {
  private layout: PanelLayout;
   /** The text the colour layer was last drawn from. */
   private rendered = '';
+  /** No colours: the textarea shows its own text and the layer is not drawn (a setting; see setPlain). */
+  private plain = false;
   /** Called when the layer had to be redrawn because it did not match the text (the page can save what is now shown). */
   public onRepaired: (() => void) | null = null;
   
@@ -55,8 +58,19 @@ export class Editor {
     setInterval(() => this.reconcile(), 1000);
   }
 
+  /**
+   * Plain mode shows the code as the textarea's own text, with no colour layer to keep in step with it (the page's body class makes the textarea
+   * visible and hides the layer). Tab, the edit tools and everything else work the same.
+   */
+  public setPlain(plain: boolean) {
+    this.plain = plain;
+    document.body.classList.toggle('plain-editor', plain);
+    this.updateView(this.editing.value);
+  }
+
   /** Redraws the layer if it does not show the textarea's text exactly. Returns true if it had to. */
   public reconcile(): boolean {
+    if (this.plain) return false;
     const text = this.editing.value;
     const shown = text.endsWith('\n') ? text + ' ' : text;
     if (text === this.rendered && this.highlightingContent.textContent === shown) return false;
@@ -105,6 +119,88 @@ export class Editor {
     this.editing.dispatchEvent(new Event('input', { bubbles: true }));
   }
   
+  /** Indents, de-indents, comments or uncomments the lines the selection touches (edit-tools.ts). Done as typing, so Undo takes it back in one step. */
+  public applyTool(tool: Tool) {
+    if (this.isReadOnly) return;
+    const change = applyTool(tool, this.editing.value, this.editing.selectionStart, this.editing.selectionEnd);
+    if (!change) return;
+    this.editing.focus();
+    this.editing.setSelectionRange(change.from, change.to);
+    if (change.replacement) this.insertTextAtCursor(change.replacement);
+    else this.deleteSelectedText();
+    this.editing.setSelectionRange(change.selStart, change.selEnd);
+  }
+
+  /**
+   * Replaces the selected text (all of it when nothing is selected) with what `change` makes of it, as typing, so Undo takes it back in one step.
+   * Gives how many characters or lines it changed.
+   */
+  private rewrite(change: (text: string) => { text: string; count: number }): number {
+    if (this.isReadOnly) return 0;
+    const ta = this.editing;
+    const whole = ta.selectionStart === ta.selectionEnd;
+    const from = whole ? 0 : ta.selectionStart;
+    const to = whole ? ta.value.length : ta.selectionEnd;
+    const { text, count } = change(ta.value.slice(from, to));
+    if (!count) return 0;
+    const caret = whole ? from + change(ta.value.slice(from, ta.selectionStart)).text.length : 0; // (where the caret falls once the text before it is changed)
+    ta.focus();
+    ta.setSelectionRange(from, to);
+    if (text) this.insertTextAtCursor(text);
+    else this.deleteSelectedText();
+    if (whole) ta.setSelectionRange(caret, caret);
+    else ta.setSelectionRange(from, from + text.length);
+    return count;
+  }
+
+  /** Changes look-alike characters (a non-breaking space, curly quotes, a dash) to the ones Python reads. Gives how many it changed. */
+  public fixSpecialCharacters(): number {
+    return this.rewrite(fixSpecialCharacters);
+  }
+
+  /** Turns leading tabs into spaces and removes spaces at the ends of lines. Gives how many lines it changed. */
+  public tidyWhitespace(): number {
+    return this.rewrite(tidyWhitespace);
+  }
+
+  /** Selects line `n` (counting from 1) and scrolls it to the middle. Gives the line it went to, or null if `n` is not a line. */
+  public goToLine(n: number): number | null {
+    const bounds = lineBounds(this.editing.value, n);
+    if (!bounds) return null;
+    const ta = this.editing;
+    ta.focus();
+    ta.setSelectionRange(bounds.start, bounds.end);
+    const lineHeight = parseFloat(getComputedStyle(ta).lineHeight) || 20;
+    ta.scrollTop = Math.max(0, (bounds.line - 1) * lineHeight - ta.clientHeight / 2 + lineHeight);
+    this.syncScroll();
+    return bounds.line;
+  }
+
+  /** The browser's own Cut, Copy, Undo, Redo and Select all, for a button. Each says whether the browser did it. */
+  public command(name: 'cut' | 'copy' | 'undo' | 'redo' | 'selectAll'): boolean {
+    if (this.isReadOnly && name !== 'copy' && name !== 'selectAll') return false;
+    this.editing.focus();
+    if ((name === 'cut' || name === 'copy') && this.editing.selectionStart === this.editing.selectionEnd) return true; // nothing selected: nothing to do, not a refusal
+    try {
+      return typeof document.execCommand === 'function' && document.execCommand(name, false);
+    } catch {
+      return false;
+    }
+  }
+
+  /** Pastes from the clipboard as Ctrl+V does (invisible characters removed). A page cannot always read the clipboard: false when the browser would not let it. */
+  public async pasteFromClipboard(): Promise<boolean> {
+    if (this.isReadOnly) return false;
+    try {
+      const text = cleanPaste(await navigator.clipboard.readText());
+      this.editing.focus();
+      if (text) this.insertTextAtCursor(text);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   private updateView(text: string) {
     this.updateLineNumbers(text);
     this.render(text);
@@ -112,6 +208,11 @@ export class Editor {
 
   // Draws the highlight layer from the given text; never throws, so the textarea stays usable.
   private render(text: string) {
+    if (this.plain) {
+      this.highlightingContent.textContent = '';
+      this.rendered = text;
+      return;
+    }
     let html: string;
     try {
       html = text.length > MAX_HIGHLIGHT_CHARS ? escapeHtml(text) : highlightPython(text);
@@ -172,12 +273,12 @@ export class Editor {
   }
   
   private getLineIndent(text: string, index: number): string {
-    const lineStart = text.lastIndexOf('\n', index - 1) + 1;
-    let i = lineStart;
+    const start = lineStart(text, index);
+    let i = start;
     while (i < text.length && (text[i] === ' ' || text[i] === '\t')) {
         i++;
     }
-    return text.substring(lineStart, i);
+    return text.substring(start, i);
   }
   
   private findMatchingBracket(text: string, closeIndex: number): number | null {
@@ -241,12 +342,15 @@ export class Editor {
 
     if (e.key === "Tab") {
         e.preventDefault();
-        this.insertTextAtCursor("    ");
+        // With text selected, Tab indents its lines: it never replaces the selection with spaces
+        if (start !== end) this.applyTool('indent');
+        else this.insertTextAtCursor(INDENT);
     }
     else if (e.key === "Backspace") {
-        if (start === end && start > 0) {
-            const lineStart = val.lastIndexOf('\n', start - 1) + 1;
-            const textBeforeCursor = val.substring(lineStart, start);
+        // (with Ctrl, Alt or Cmd held it deletes a word or a line: the browser's, not ours)
+        if (start === end && start > 0 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+            const lineStartIndex = lineStart(val, start);
+            const textBeforeCursor = val.substring(lineStartIndex, start);
 
             if (/^\s+$/.test(textBeforeCursor) && textBeforeCursor.length >= 4) {
                 const fourCharsBefore = val.substring(start - 4, start);
@@ -266,8 +370,8 @@ export class Editor {
             return;
         }
         e.preventDefault();
-        const lineStart = val.lastIndexOf('\n', start - 1) + 1;
-        const currentLine = val.substring(lineStart, start);
+        const lineStartIndex = lineStart(val, start);
+        const currentLine = val.substring(lineStartIndex, start);
         const trimmed = currentLine.trimEnd();
 
         let nextIndent = "";
@@ -282,7 +386,7 @@ export class Editor {
             const beforeColon = lineWithoutComment.slice(0, -1).trimEnd();
             const lastCharBeforeColon = beforeColon.charAt(beforeColon.length - 1);
             if ([')', ']', '}'].includes(lastCharBeforeColon)) {
-                const closeIndex = lineStart + currentLine.lastIndexOf(lastCharBeforeColon);
+                const closeIndex = lineStartIndex + currentLine.lastIndexOf(lastCharBeforeColon);
                 const openIndex = this.findMatchingBracket(val, closeIndex);
                 if (openIndex !== null) {
                     nextIndent = this.getLineIndent(val, openIndex) + "    ";
@@ -295,7 +399,7 @@ export class Editor {
         }
         else if ([')', ']', '}'].includes(trimmed.charAt(trimmed.length - 1))) {
             const lastChar = trimmed.charAt(trimmed.length - 1);
-            const closeIndex = lineStart + currentLine.lastIndexOf(lastChar);
+            const closeIndex = lineStartIndex + currentLine.lastIndexOf(lastChar);
             const openIndex = this.findMatchingBracket(val, closeIndex);
             if (openIndex !== null) {
                 nextIndent = this.getLineIndent(val, openIndex);

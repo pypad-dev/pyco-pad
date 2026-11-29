@@ -40,3 +40,7 @@ The pad's page is asked for as `/v1.2.0/?sync=true&rows=8&notes=true`, so a brow
 
 `PYCOPAD_OUTPUT` (docs/PROTOCOL.md) tells a page what a run printed, and is the start of a way for a marker's page to read what an answer does. Marking needs more: run tests the student has never seen against the answer (`exec`, as in PyNote's `PYPAD_CONTROL`, docs/CONTROL.md in ~/pynote/pynote), a time limit for a runaway loop (Skulpt's execution limit, now on only in Safe Mode), and a `stop`. The tests belong on the marker's page, never in the student's, and a mark stays a suggestion for the marker. A 1.3.0 job, with the manager's "Run tests on all answers".
 
+## Undo that survives leaving the page
+
+Moodle reloads the pad's frame whenever a student moves to another page of the quiz, so the browser's own Undo is gone on return. The saved versions list (a history bar) gives a coarse way back: whole versions at each run, load, leave and 30 seconds. Keystroke-level Undo across a reload needs the editor to own its undo history. CodeMirror 6 can do that (its history can be written out and read back; it would be stored with the same key as the versions and used only if its last text matches what Moodle loaded). With a plain textarea it would mean writing our own undo stack, which I would not do.
+

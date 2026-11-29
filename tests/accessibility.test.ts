@@ -31,4 +31,43 @@ describe('accessible names', () => {
     }
     expect(html.getElementById('highlighting')!.getAttribute('translate')).toBe('no');
   });
+
+  it('the edit tools button is a named menu button with its tools as menu items, hidden until opened, and the settings and shortcuts reachable from it', () => {
+    const html = new DOMParser().parseFromString(read('../index.html'), 'text/html');
+    const button = html.getElementById('btn-edit-menu')!;
+    expect(button.getAttribute('aria-label')).toBeTruthy();
+    expect(button.getAttribute('aria-haspopup')).toBe('menu');
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(button.getAttribute('aria-controls')).toBe('edit-menu-list');
+    const list = html.getElementById('edit-menu-list')!;
+    expect(list.getAttribute('role')).toBe('menu');
+    expect(list.hasAttribute('hidden')).toBe(true);
+    const menuItems = [...list.querySelectorAll('[role=menuitem]')] as HTMLElement[];
+    expect(menuItems.filter((i) => i.dataset.tool).map((i) => i.dataset.tool)).toEqual(['indent', 'dedent', 'comment', 'uncomment', 'duplicate', 'moveUp', 'moveDown', 'delete']);
+    expect(menuItems.filter((i) => i.dataset.command).map((i) => i.dataset.command)).toEqual(['undo', 'redo', 'cut', 'copy', 'selectAll']);
+    expect(menuItems.filter((i) => i.dataset.action).map((i) => i.dataset.action)).toEqual(['paste', 'fix', 'tidy', 'goto', 'settings', 'shortcuts']);
+    for (const item of menuItems) expect(item.getAttribute('type'), item.textContent!).toBe('button');
+    for (const separator of list.querySelectorAll('hr')) expect(separator.getAttribute('role')).toBe('separator');
+    expect(button.compareDocumentPosition(html.querySelector('.pyco-logo')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // before the logo
+  });
+  it('the dialogs the menu opens are named modal dialogs with a close button, and the notice is a status', () => {
+    const html = new DOMParser().parseFromString(read('../index.html'), 'text/html');
+    for (const id of ['goto-dialog', 'shortcuts-dialog']) {
+      const overlay = html.getElementById(id)!;
+      const dialog = overlay.querySelector('[role=dialog]')!;
+      expect(dialog.getAttribute('aria-modal'), id).toBe('true');
+      expect(html.getElementById(dialog.getAttribute('aria-labelledby')!), id).toBeTruthy();
+      expect(overlay.querySelector('[data-close]')!.getAttribute('aria-label'), id).toBeTruthy();
+    }
+    expect(html.getElementById('edit-notice')!.getAttribute('role')).toBe('status');
+    expect(html.querySelector('label[for=goto-line]')).toBeTruthy();
+  });
+  it('the plain editor setting is a labelled checkbox in Settings', () => {
+    const html = new DOMParser().parseFromString(read('../index.html'), 'text/html');
+    const box = html.getElementById('plain-editor') as HTMLInputElement;
+    expect(box.type).toBe('checkbox');
+    expect(html.querySelector('label[for=plain-editor]')?.textContent).toMatch(/Plain editor/);
+    expect(html.getElementById('settings-modal')!.contains(box)).toBe(true);
+  });
 });
+
