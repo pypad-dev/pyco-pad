@@ -13,7 +13,11 @@ export class Editor {
   private lineNumbers: HTMLElement;
   private currentLineCount: number = 0;
   private tabLeavesEditor = false;
-  private layout: PanelLayout;
+ private layout: PanelLayout;
+  /** The text the colour layer was last drawn from. */
+  private rendered = '';
+  /** Called when the layer had to be redrawn because it did not match the text (the page can save what is now shown). */
+  public onRepaired: (() => void) | null = null;
   
   constructor() {
     this.editing = document.getElementById('editing') as HTMLTextAreaElement;
@@ -41,6 +45,25 @@ export class Editor {
     document.getElementById('custom-editor-container')?.addEventListener('click', () => this.editing.focus());
     this.editing.addEventListener('paste', (e) => this.handlePaste(e));
 
+    // The colour layer is what the student reads, drawn from the textarea's text on each input. Anything that changes the text without an input
+    // event (the browser putting a form back on Back or Forward, an extension, a translation of the page) leaves the layer showing something else,
+    // so it is checked when the page comes back, on focus and key-up, and once a second.
+    this.editing.addEventListener('focus', () => this.reconcile());
+    this.editing.addEventListener('keyup', () => this.reconcile());
+    window.addEventListener('pageshow', () => this.reconcile());
+    document.addEventListener('visibilitychange', () => this.reconcile());
+    setInterval(() => this.reconcile(), 1000);
+  }
+
+  /** Redraws the layer if it does not show the textarea's text exactly. Returns true if it had to. */
+  public reconcile(): boolean {
+    const text = this.editing.value;
+    const shown = text.endsWith('\n') ? text + ' ' : text;
+    if (text === this.rendered && this.highlightingContent.textContent === shown) return false;
+    console.warn('The code display did not match the code, so it was redrawn.');
+    this.updateView(text);
+    this.onRepaired?.();
+    return true;
   }
   
   public getValue(): string {
@@ -98,6 +121,7 @@ export class Editor {
     }
     // A trailing newline needs a character after it, or the layer is a line shorter than the textarea.
     this.highlightingContent.innerHTML = text.endsWith('\n') ? html + ' ' : html;
+    this.rendered = text;
     this.syncScroll();
   }
 

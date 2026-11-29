@@ -259,3 +259,50 @@ describe('Editor keyboard focus', () => {
     expect(document.activeElement).toBe($('editing'));
   });
 });
+
+describe('Editor keeping the colour layer matched to the text', () => {
+  const setup = async () => {
+    const editor = await makeEditor();
+    const ta = $<HTMLTextAreaElement>('editing');
+    let repaired = 0;
+    editor.onRepaired = () => repaired++;
+    return { editor, ta, repaired: () => repaired };
+  };
+
+  it('redraws the layer, and says so, when the text changed without an input event (a browser restoring a form)', async () => {
+    const { editor, ta, repaired } = await setup();
+    editor.setValue('x = 1');
+    ta.value = 'total = 1'; // as when the browser puts the form back on Back
+    vi.advanceTimersByTime(1000);
+    expect(overlay()).toBe('total = 1');
+    expect(repaired()).toBe(1);
+  });
+  it('redraws a layer that something else changed (a translation of the page, an extension)', async () => {
+    const { editor, repaired } = await setup();
+    editor.setValue('for x in y:');
+    $('highlighting-content').textContent = 'para x en y:';
+    vi.advanceTimersByTime(1000);
+    expect(overlay()).toBe('for x in y:');
+    expect(repaired()).toBe(1);
+  });
+  it('leaves a layer that matches alone, whatever the text ends with', async () => {
+    const { editor, ta, repaired } = await setup();
+    editor.setValue('a\n');
+    vi.advanceTimersByTime(3000);
+    ta.dispatchEvent(new Event('focus'));
+    ta.dispatchEvent(new KeyboardEvent('keyup', { key: 'a' }));
+    expect(repaired()).toBe(0);
+  });
+  it('checks when the page comes back, and on focus', async () => {
+    const { editor, ta, repaired } = await setup();
+    editor.setValue('x');
+    ta.value = 'y';
+    window.dispatchEvent(new Event('pageshow'));
+    expect(overlay()).toBe('y');
+    ta.value = 'z';
+    ta.dispatchEvent(new Event('focus'));
+    expect(overlay()).toBe('z');
+    expect(repaired()).toBe(2);
+  });
+});
+

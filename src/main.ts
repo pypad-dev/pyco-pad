@@ -134,6 +134,7 @@ if (isSyncEnabled) {
 
     document.getElementById('editing')?.addEventListener('input', () => sync.notifyInput());
     panel.onChange = () => sync.notifyInput();
+    editor.onRepaired = () => sync.notifyInput(); // what is shown is what is saved
 
     sync.start();
 }

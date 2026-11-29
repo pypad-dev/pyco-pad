@@ -22,4 +22,13 @@ describe('accessible names', () => {
       expect(src.slice(at, at + 220), file).toContain("setAttribute('title'");
     }
   });
+
+  it('the code and notes boxes are left alone by the browser: no form restore, autocorrect, smart quotes or page translation', () => {
+    const html = new DOMParser().parseFromString(read('../index.html'), 'text/html');
+    for (const id of ['editing', 'notes']) {
+      const box = html.getElementById(id)!;
+      for (const [name, value] of [['autocomplete', 'off'], ['autocorrect', 'off'], ['autocapitalize', 'off'], ['spellcheck', 'false'], ['translate', 'no']]) expect(box.getAttribute(name), `${id} ${name}`).toBe(value);
+    }
+    expect(html.getElementById('highlighting')!.getAttribute('translate')).toBe('no');
+  });
 });
