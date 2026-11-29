@@ -59,7 +59,16 @@ describe('SkulptRunner output', () => {
     const runner = await makeRunner();
     runner.runCode('print("hello")');
     await vi.advanceTimersByTimeAsync(300);
-    expect(outputText()).toMatch(/>>> Finished successfully in \d+ ms\./);
+    expect(outputText()).toMatch(/>>> Finished in \d+ ms$/);
+  });
+
+  it('marks an error with a line before it, the mirror of the Finished line, and the error follows', async () => {
+    failWith = 'NameError: x';
+    const runner = await makeRunner();
+    runner.runCode('boom');
+    await vi.advanceTimersByTimeAsync(300);
+    expect(outputText()).toMatch(/>>> Error\nNameError: x$/);
+    expect(outputText()).not.toContain('Finished');
   });
 
   it('shows an error from the program', async () => {

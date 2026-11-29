@@ -81,15 +81,14 @@ export class SkulptRunner {
             const s = document.createElement('span');
             s.className = 'output-error';
 
-            if (this.bufferedLineCount > 100) {
-                s.innerText = "\n\n[Safe Mode Error]: Code terminated. Generated output exceeded 100 lines.";
-            } else {
-                s.innerText = "\n\n[Safe Mode Error]: Code terminated. Output exceeded memory limits (50,000 characters).";
-            }
+            const message = this.bufferedLineCount > 100
+                ? "[Safe Mode Error]: Code terminated. Generated output exceeded 100 lines."
+                : "[Safe Mode Error]: Code terminated. Output exceeded memory limits (50,000 characters).";
+            s.innerText = "\n>>> Error\n" + message;
 
             this.outputDiv.appendChild(s);
             this.outputDiv.scrollTop = this.outputDiv.scrollHeight;
-            this.finish(s.innerText);
+            this.finish(message);
 
             throw new Error("Output limit exceeded");
         }
@@ -118,9 +117,10 @@ export class SkulptRunner {
     if (typeof Sk === 'undefined') {
         const s = document.createElement('span');
         s.className = 'output-error';
-        s.innerText = "\nError: Python engine is still loading. Please try again in a moment.";
+        const message = "Error: Python engine is still loading. Please try again in a moment.";
+        s.innerText = "\n>>> Error\n" + message;
         this.outputDiv.appendChild(s);
-        this.finish(s.innerText);
+        this.finish(message);
         return;
     }
 
@@ -146,7 +146,7 @@ export class SkulptRunner {
                 const s = document.createElement('span');
                 s.className = 'output-success';
                 const ms = performance.now() - startedAt;
-                s.innerText = `\n>>> Finished successfully in ${ms < 1000 ? Math.max(1, Math.round(ms)) + ' ms' : (ms / 1000).toFixed(2) + ' s'}.`;
+                s.innerText = `\n>>> Finished in ${ms < 1000 ? Math.max(1, Math.round(ms)) + ' ms' : (ms / 1000).toFixed(2) + ' s'}`;
                 this.outputDiv.appendChild(s);
                 this.outputDiv.scrollTop = this.outputDiv.scrollHeight;
                 this.finish(null);
@@ -157,15 +157,15 @@ export class SkulptRunner {
                 const s = document.createElement('span');
                 s.className = 'output-error';
 
-                if (err.toString().includes("TimeLimitError")) {
-                    s.innerText = "\n\n[Safe Mode Error]: Time limit exceeded. Execution timed out after 1.0 second.";
-                } else {
-                    s.innerText = "\n" + err.toString();
-                }
+                // The mirror of "Finished": a marker line, then the error itself (the marker is not part of the error that is reported or saved)
+                const message = err.toString().includes("TimeLimitError")
+                    ? "[Safe Mode Error]: Time limit exceeded. Execution timed out after 1.0 second."
+                    : err.toString();
+                s.innerText = "\n>>> Error\n" + message;
 
                 this.outputDiv.appendChild(s);
                 this.outputDiv.scrollTop = this.outputDiv.scrollHeight;
-                this.finish(s.innerText);
+                this.finish(message);
             });
     }, SkulptRunner.START_DELAY_MS);
   }

@@ -63,3 +63,13 @@ Where this is going (docs/IDEAS.md): options out of the address (the same cache 
 ## Theme background
 
 When the pad is framed it sends `PYCOPAD_THEME { background }` (a CSS colour, the theme's page background) on load and whenever the theme changes. The quiz script sets that colour on the frame it made, so the rounded corners and edges behind the pad match the theme (dark or light), not a colour the page chose before the pad's own theme was known. Frames other scripts made (`pycopad.js`, `lms-toggle-plugin.js` used alone) do not yet listen for it.
+
+## Frame height
+
+The pad fills its frame, so it does not measure its content (measuring a box that is as tall as the frame includes the frame's own height: it can never shrink, and a margin added to it grows the frame on every report). Its height is a number that follows from the question: `rows` and the font size (`src/frame-sizing.ts`).
+
+- The pad sends `{ type: 'SYNC_HEIGHT', payload: { height } }` once at the start (the page also takes it as the sign that the pad is up) and again only when the font size changes the number. A repeat of the last value is not sent. With no `rows` the height is 400 and does not change.
+- The page's script (`window.PYCOPAD_SIZING` in `pycopad-mdl-quiz.js`, used by the toggle plugin too) holds the same numbers for the height before the pad has reported. `tests/quiz-script.test.ts` checks that the two agree for 0 to 79 rows.
+- **One floor, 180 px.** The page does not obey a report that is not a finite number or is under it, so a pad in a hidden tab (which measures nothing) never collapses its frame. A manual resize is never below it either. No loader has a floor of its own. There is no ceiling: a question with many rows gets a tall frame.
+- The page finds the frame by `event.source === iframe.contentWindow`, never by a field in the message, and writes the same height twice with no change.
+- `e2e/frame-height.e2e.ts` tests it in Chromium, Firefox and WebKit with a page on another origin: the frame is as tall as asked and stays still for 3 seconds, a short question gets the floor, a tall one a tall frame, the font size moves the frame both ways, and a pad that never loads leaves the frame where the page put it.

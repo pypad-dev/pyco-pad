@@ -1,4 +1,10 @@
 (function() {
+  // The frame-height numbers are the quiz script's (window.PYCOPAD_SIZING); the plugin only falls back to the same floor if it is used without it.
+  const sizing = () => window.PYCOPAD_SIZING || {
+    least: 180,
+    initialHeight: () => 400,
+    accepts: (h) => typeof h === 'number' && isFinite(h) && h >= 180
+  };
   window.LmsTogglePlugin = {
     applyToggleOverlay: function(embed, textarea, height, rows, base, widgetBg, autoload, starterCode) {
       if (!textarea) return false;
@@ -12,10 +18,8 @@
       const originalTextareaHeight = textarea.clientHeight || (rows > 0 ? rows * 22 : 160);
       const computedStyle = window.getComputedStyle(textarea);
       
-      // Calculate initial expected iframe height including header allowance (115px)
-      const headerAllowance = 115;
-      let iframeHeight = height ? parseInt(height, 10) : (originalTextareaHeight + headerAllowance);
-      if (iframeHeight < 300) iframeHeight = 350;
+      // The height before the pad reports its own: the one asked for, or from the rows (never under the least a frame is given)
+      let iframeHeight = Math.max(sizing().least, height ? parseInt(height, 10) || 0 : sizing().initialHeight(rows));
 
       // We will place a placeholder in the DOM to reserve space
       const placeholder = document.createElement('div');
@@ -92,7 +96,7 @@
         const onPointerMove = (moveEvt) => {
           if (!isDragging) return;
           const deltaY = moveEvt.clientY - startY;
-          const newHeight = Math.max(180, Math.round(startHeight + deltaY));
+          const newHeight = Math.max(sizing().least, Math.round(startHeight + deltaY));
           placeholder.style.height = newHeight + 'px';
           container.style.height = newHeight + 'px';
           iframe.style.height = newHeight + 'px';
@@ -294,7 +298,7 @@
 
       function handleNewIframeHeight(newHeight) {
         if (iframe.__isManuallyResized) return;
-        if (typeof newHeight === 'number' && newHeight >= 100) {
+        if (sizing().accepts(newHeight)) {
           iframeHeight = newHeight;
           if (isIframeReady && viewMode === 'iframe') {
             placeholder.style.height = iframeHeight + 'px';
@@ -311,8 +315,7 @@
       const onMessage = (e) => {
         if (e.source === iframe.contentWindow && e.data) {
           if (e.data.type === 'SYNC_HEIGHT') {
-            const h = e.data.payload?.height || e.data.height;
-            if (h) handleNewIframeHeight(h);
+            handleNewIframeHeight(e.data.payload?.height ?? e.data.height);
           }
         }
       };

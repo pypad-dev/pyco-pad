@@ -1,4 +1,19 @@
 (function () {
+  // The frame's height. The pad fills its frame and reports the height it wants (SYNC_HEIGHT) from the rows and the font size; these are the same numbers as the pad's
+  // (src/frame-sizing.ts; tests/quiz-script.test.ts checks they agree), for the height before it reports. `least` is the one floor: a report below it, or one that is not a
+  // finite number, is not obeyed, and a frame is never made smaller than it. The toggle plugin and the manual resize use it too.
+  window.PYCOPAD_SIZING = {
+    least: 180,
+    fallback: 400,
+    initialHeight: function (rows) {
+      return rows > 0 ? Math.max(180, Math.round(75 + rows * (11 * 4 / 3) * 1.5)) : 400;
+    },
+    accepts: function (height) {
+      return typeof height === 'number' && isFinite(height) && height >= 180;
+    }
+  };
+  const SIZING = window.PYCOPAD_SIZING;
+
   const currentScript = document.currentScript;
   let defaultBase = 'https://pythoncodepad.com';
   if (currentScript && currentScript.src) {
@@ -379,16 +394,7 @@
           rows = Math.max(3, Math.round(textarea.clientHeight / 24));
         }
 
-        if (!height) {
-          const headerAllowance = 115; // 40px toolbar + 35px header + 30px padding + 10px buffer
-          if (textarea.clientHeight > 50) {
-            height = textarea.clientHeight + headerAllowance;
-          } else if (rows > 0) {
-            height = Math.max(320, Math.round(headerAllowance + (rows * 24)));
-          } else {
-            height = 400;
-          }
-        }
+        if (!height) height = SIZING.initialHeight(rows);
       }
 
       let savedTheme = 'dark';
@@ -479,8 +485,8 @@
           return;
         }
         if (e.data && e.data.type === 'SYNC_HEIGHT') {
-          const newHeight = e.data.payload?.height || e.data.height;
-          if (newHeight && typeof newHeight === 'number' && newHeight >= 100) {
+          const newHeight = e.data.payload?.height ?? e.data.height;
+          if (SIZING.accepts(newHeight)) {
             const iframes = document.querySelectorAll('iframe[data-lms-widget]');
             iframes.forEach(iframe => {
               if (iframe.contentWindow === e.source) {

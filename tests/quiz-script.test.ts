@@ -281,6 +281,69 @@ describe('the frame takes the pad\'s theme background', () => {
   });
 });
 
+describe('the frame\'s height', () => {
+  // (the pad's own numbers, src/frame-sizing.ts, are the ones the page uses before the pad has reported)
+  const sizing = () => (window as any).PYCOPAD_SIZING;
+  const reportHeight = (frame: HTMLIFrameElement, height: unknown) =>
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'SYNC_HEIGHT', payload: { height } }, source: frame.contentWindow as Window }));
+  const framed = () => {
+    run('data-strategy=default');
+    const container = document.createElement('div');
+    container.className = 'lms-widget-container';
+    const frame = document.createElement('iframe');
+    frame.setAttribute('data-lms-widget', 'true');
+    frame.setAttribute('height', '300');
+    container.appendChild(frame);
+    document.body.appendChild(container);
+    return { frame, container };
+  };
+
+  it('starts from the same height the pad would ask for, for any number of rows', async () => {
+    const { desiredHeight } = await import('../src/frame-sizing');
+    run('data-strategy=default');
+    for (let rows = 0; rows < 80; rows++) expect(sizing().initialHeight(rows), `${rows} rows`).toBe(desiredHeight(rows, 11));
+  });
+  it('has the same floor, fallback and chrome as the pad', async () => {
+    const { LEAST_HEIGHT, DEFAULT_HEIGHT } = await import('../src/frame-sizing');
+    run('data-strategy=default');
+    expect(sizing().least).toBe(LEAST_HEIGHT);
+    expect(sizing().fallback).toBe(DEFAULT_HEIGHT);
+  });
+  it('accepts only a finite number that is not under the floor', () => {
+    run('data-strategy=default');
+    for (const bad of [0, 1, 179, -500, NaN, Infinity, -Infinity, '300', null, undefined, {}, []]) expect(sizing().accepts(bad), String(bad)).toBe(false);
+    for (const good of [180, 181, 250.5, 4000]) expect(sizing().accepts(good), String(good)).toBe(true);
+  });
+  it('applies a report from its own frame, and only a good one', () => {
+    const { frame, container } = framed();
+    reportHeight(frame, 420);
+    expect(frame.getAttribute('height')).toBe('420');
+    expect(container.style.height).toBe('420px');
+    for (const bad of [0, 100, NaN, Infinity, '500']) {
+      reportHeight(frame, bad);
+      expect(frame.getAttribute('height'), String(bad)).toBe('420');
+    }
+  });
+  it('applies the same report twice with no further change (a write that repeats is harmless)', () => {
+    const { frame, container } = framed();
+    reportHeight(frame, 333);
+    reportHeight(frame, 333);
+    expect(frame.getAttribute('height')).toBe('333');
+    expect(container.style.height).toBe('333px');
+  });
+  it('follows a frame that gets shorter as well as taller', () => {
+    const { frame } = framed();
+    reportHeight(frame, 600);
+    reportHeight(frame, 260);
+    expect(frame.getAttribute('height')).toBe('260');
+  });
+  it('ignores a report that does not come from one of its frames', () => {
+    const { frame } = framed();
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'SYNC_HEIGHT', payload: { height: 900 } }, source: window }));
+    expect(frame.getAttribute('height')).toBe('300');
+  });
+});
+
 describe('asking for the CodeMirror 6 editor', () => {
   const frameSrc = (attributes: string) => { run(attributes); return document.querySelector('iframe[data-lms-widget]')!.getAttribute('src')!; };
 
