@@ -110,7 +110,7 @@ describe('choosing an item', () => {
     editor.command.mockReturnValue(false);
     $('btn-edit-menu').click();
     item('Copy').click();
-    expect($('edit-notice').textContent).toBe('Your browser did not allow that. Press Ctrl+C.');
+    expect($('edit-notice-text').textContent).toBe('Your browser did not allow that. Press Ctrl+C.');
     $('edit-notice').hidden = true;
     $('btn-edit-menu').click();
     item('Undo').click();
@@ -127,7 +127,7 @@ describe('choosing an item', () => {
     $('btn-edit-menu').click();
     item('Paste').click();
     await flush();
-    expect($('edit-notice').textContent).toBe('Your browser does not let a button paste. Press ⌘V.');
+    expect($('edit-notice-text').textContent).toBe('Your browser does not let a button paste. Press ⌘V.');
   });
   it('hides the notice after a few seconds', () => {
     vi.useFakeTimers();
@@ -193,6 +193,15 @@ describe('the order of the menu', () => {
   it('puts what only the pad offers first, then Undo and Redo, then Settings and the shortcuts, and the clipboard last (a short frame scrolls the menu)', () => {
     const order = items().map((i) => i.dataset.tool ?? i.dataset.command ?? i.dataset.action);
     expect(order).toEqual(['indent', 'dedent', 'toggleComment', 'undo', 'redo', 'settings', 'shortcuts', 'cut', 'copy', 'paste', 'selectAll']);
+  });
+
+  it('has a button that dismisses a message at once', async () => {
+    const { showNotice, setupNoticeClose } = await import('../src/notice');
+    setupNoticeClose();
+    showNotice('Something', 60000);
+    expect($('edit-notice').hidden).toBe(false);
+    $('edit-notice-close').click();
+    expect($('edit-notice').hidden).toBe(true);
   });
 });
 

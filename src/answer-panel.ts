@@ -1,5 +1,6 @@
 import { NOTES_MAX_CHARS, pack, unpack } from './answer-format';
 import { cleanPaste } from './paste';
+import type { CodeEditor } from './code-editor';
 
 export interface AnswerOptions {
   /** The notes view and its toolbar icon; notes are saved with the answer. */
@@ -8,15 +9,7 @@ export interface AnswerOptions {
   output: boolean;
 }
 
-interface CodeEditor {
-  readonly isReadOnly: boolean;
-  getValue(): string;
-  setValue(text: string): void;
-  setReadOnly(readOnly: boolean): void;
-  insertContent(text: string): void;
-  /** Opens the panel if it was closed; true when it had to. */
-  revealOutput(): boolean;
-}
+type AnswerEditor = Pick<CodeEditor, 'isReadOnly' | 'getValue' | 'setValue' | 'setReadOnly' | 'insertContent' | 'revealOutput' | 'onInput'>;
 
 interface OutputSource {
   savedOutput(): string;
@@ -35,7 +28,7 @@ export class AnswerPanel {
   private last = '';
   private cutOff = false;
 
-  constructor(private editor: CodeEditor, private runner: OutputSource, private options: AnswerOptions) {
+  constructor(private editor: AnswerEditor, private runner: OutputSource, private options: AnswerOptions) {
     const canvas = $('output');
     this.notes.maxLength = NOTES_MAX_CHARS;
     $('btn-notes').hidden = !options.notes;
@@ -50,7 +43,7 @@ export class AnswerPanel {
       this.changed();
     });
     this.notes.addEventListener('paste', (e) => this.pasteNotes(e));
-    $('editing').addEventListener('input', () => this.refreshStale());
+    this.editor.onInput(() => this.refreshStale());
     new MutationObserver(() => this.changed()).observe(canvas, { childList: true, characterData: true, subtree: true });
   }
 

@@ -54,3 +54,10 @@ Release 1.2.0-rc.3 (commit bfaac77, tag `pad-v1.2.0-rc.3`) also had Duplicate li
 - **A Download button** that saves all the versions as a text file, for a proctor to attach as evidence (may be blocked in a frame or in Safe Exam Browser).
 - **A pad log in the answer** (a comment block of events: paste sizes, display repairs, failed saves, restores), which would ride into Moodle's history.
 
+## CodeMirror 6: next steps (docs/EDITOR.md)
+
+- **Load it only when asked for.** CodeMirror is about 357 kB of the pad's 381 kB script. Loading it with a dynamic import when `editor=cm6` is given would keep the default pad at its old size; `main.ts` would need to start once the editor has loaded.
+- **Undo that survives leaving the page.** CodeMirror's history can be written out and read back; it would be kept with the saved versions and used only when its last text equals what Moodle loaded. This is the "undo across quiz navigation" idea above.
+- **A choice of editor in the question builder and in Settings**, and a `data-editor` default per quiz; and then the default itself, once Firefox, Safari, a tablet, a screen reader and Safe Exam Browser have been tried.
+- **Other editor colours**, as an extra choice (One Dark and similar), if students ask.
+

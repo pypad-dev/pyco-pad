@@ -22,6 +22,7 @@ function setup(options: AnswerOptions, closed = false) {
     setReadOnly: vi.fn(),
     insertContent: vi.fn(),
     revealOutput: () => { const was = hidden; hidden = false; return was; },
+    onInput: (listener: () => void) => code.addEventListener('input', listener),
   };
   const runner = {
     savedOutput: () => Array.from($('output').children).filter((e) => !e.classList.contains('output-stale')).map((e) => e.textContent).join('').trim(),

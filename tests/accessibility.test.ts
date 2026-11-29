@@ -59,7 +59,7 @@ describe('accessible names', () => {
       expect(html.getElementById(dialog.getAttribute('aria-labelledby')!), id).toBeTruthy();
       expect(overlay.querySelector('[data-close]')!.getAttribute('aria-label'), id).toBeTruthy();
     }
-    expect(html.getElementById('edit-notice')!.getAttribute('role')).toBe('status');
+    expect(html.getElementById('edit-notice-text')!.getAttribute('role')).toBe('status');
   });
   it('the plain editor setting is a checkbox in Settings, labelled "Disable syntax highlighting"', () => {
     const html = new DOMParser().parseFromString(read('../index.html'), 'text/html');

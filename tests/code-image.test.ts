@@ -62,7 +62,7 @@ describe('colouring the code', () => {
     const [line] = toLines('def f(): return "s"  # c');
     const colour = (text: string) => line.find((s) => s.text === text)?.color;
     expect(colour('def')).toBe(THEME.keyword);
-    expect(colour('return')).toBe(THEME.keyword);
+    expect(colour('return')).toBe(THEME.control);
     expect(colour('"s"')).toBe(THEME.string);
     expect(colour('# c')).toBe(THEME.comment);
   });
@@ -95,12 +95,14 @@ describe('drawing the code', () => {
   });
   it('fills the background, then writes each piece after the one before, a line lower each time', () => {
     const { ctx, calls } = fakeSurface();
-    draw(ctx, toLines('def x\ny'), 100, imageHeight(2));
+    draw(ctx, toLines('def x:\n1'), 100, imageHeight(2));
     expect(calls[0]).toEqual(['rect', THEME.background, 100, imageHeight(2)]);
     expect(calls.slice(1)).toEqual([
       ['def', THEME.keyword, PADDING, PADDING],
-      [' x', THEME.plain, PADDING + 3 * 8, PADDING],
-      ['y', THEME.plain, PADDING, PADDING + LINE_HEIGHT],
+      [' ', THEME.plain, PADDING + 3 * 8, PADDING],
+      ['x', THEME.function, PADDING + 4 * 8, PADDING],
+      [':', THEME.plain, PADDING + 5 * 8, PADDING],
+      ['1', THEME.number, PADDING, PADDING + LINE_HEIGHT],
     ]);
   });
 });

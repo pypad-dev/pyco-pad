@@ -43,6 +43,7 @@ The pad keeps the saved versions of that question under the key (docs/HISTORY.md
 | `rows=N` | the answer box's height in lines |
 | `notes=true`, `saveOutput=true` | the notes view and the saved output (need `sync`) |
 | `autorun=true` | run the code once the pad has loaded |
+| `editor=cm6` | use the CodeMirror 6 code editor (docs/EDITOR.md); without it, the textarea editor |
 | `shareOutput=true` | send `PYCOPAD_OUTPUT` after each run |
 | `#b=<base64>`, `#c=<compressed>` | the code to start with (from a code image, from the Share button) |
 
@@ -58,3 +59,7 @@ The pad keeps the saved versions of that question under the key (docs/HISTORY.md
 | names | unprefixed (the quiz protocol), `PYCOPAD_` | unprefixed (the quiz protocol), `PYPAD_` |
 
 Where this is going (docs/IDEAS.md): options out of the address (the same cache problem, SETUP-CHECK.md), and the pad answering `PYPAD_CONTROL` for the operations that make sense for one file of Python (`state`, `run`, `exec`, `stop`, `reset`), refusing the rest with a sentence, so one helper (`pypad-control.js`) drives both.
+
+## Theme background
+
+When the pad is framed it sends `PYCOPAD_THEME { background }` (a CSS colour, the theme's page background) on load and whenever the theme changes. The quiz script sets that colour on the frame it made, so the rounded corners and edges behind the pad match the theme (dark or light), not a colour the page chose before the pad's own theme was known. Frames other scripts made (`pycopad.js`, `lms-toggle-plugin.js` used alone) do not yet listen for it.

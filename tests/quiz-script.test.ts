@@ -263,3 +263,37 @@ describe('telling a pad which question it is in', () => {
   });
 });
 
+describe('the frame takes the pad\'s theme background', () => {
+  const tell = (background: unknown, fromFrame = true) => {
+    run('data-strategy=default');
+    const frame = document.createElement('iframe');
+    frame.setAttribute('data-lms-widget', 'true');
+    document.body.appendChild(frame);
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'PYCOPAD_THEME', payload: { background } }, source: (fromFrame ? frame.contentWindow : window) as Window }));
+    return frame;
+  };
+  it('sets the frame background, so the corners behind the pad are not another theme\'s colour', () => {
+    expect(tell('rgb(243, 243, 243)').style.background).toContain('rgb(243, 243, 243)');
+  });
+  it('ignores a window that is not its frame, and anything that is not a colour', () => {
+    expect(tell('#fff', false).style.background).toBe('');
+    expect(tell('url(http://x/y)').style.background).toBe('');
+  });
+});
+
+describe('asking for the CodeMirror 6 editor', () => {
+  const frameSrc = (attributes: string) => { run(attributes); return document.querySelector('iframe[data-lms-widget]')!.getAttribute('src')!; };
+
+  it('adds editor=cm6 to the pad\'s address when the script says data-editor="cm6"', () => {
+    expect(frameSrc('data-strategy=default data-editor=cm6')).toContain('&editor=cm6');
+  });
+  it('says nothing about the editor otherwise, so the pad uses the textarea editor', () => {
+    expect(frameSrc('data-strategy=default')).not.toContain('editor=');
+    expect(frameSrc('data-strategy=default data-editor=textarea')).not.toContain('editor=');
+  });
+  it('keeps the other options beside it', () => {
+    const src = frameSrc('data-strategy=default data-notes=true data-save-output=true data-editor=cm6');
+    expect(src).toMatch(/\?sync=true.*&notes=true&saveOutput=true&editor=cm6$/);
+  });
+});
+

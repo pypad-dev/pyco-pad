@@ -179,7 +179,9 @@
       // Question options: data-notes and data-save-output on the embed switch on the notes view and the saved output.
       const optionParams = [['notes', 'data-notes'], ['saveOutput', 'data-save-output']]
         .filter(([, attr]) => embed.getAttribute(attr) === 'true').map(([key]) => `&${key}=true`).join('');
-      iframe.src = `${base}/?sync=true${rowsParam}${optionParams}`;
+      // data-editor="cm6" asks for the CodeMirror 6 editor (docs/EDITOR.md); without it the pad uses the textarea editor.
+      const editorParam = embed.getAttribute('data-editor') === 'cm6' ? '&editor=cm6' : '';
+      iframe.src = `${base}/?sync=true${rowsParam}${optionParams}${editorParam}`;
       container.appendChild(iframe);
 
       // Notify LMSWidgetManager that a new container is mounted (decoupled handshake)

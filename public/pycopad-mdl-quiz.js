@@ -225,7 +225,9 @@
     // Question options: data-notes and data-save-output on the embed switch on the notes view and the saved output.
     const optionParams = [['notes', 'data-notes'], ['saveOutput', 'data-save-output']]
       .filter(([, attr]) => embed.getAttribute(attr) === 'true').map(([key]) => `&${key}=true`).join('');
-    iframe.src = `${base}/?sync=true${rowsParam}${optionParams}`;
+    // data-editor="cm6" asks for the CodeMirror 6 editor (docs/EDITOR.md); without it the pad uses the textarea editor.
+    const editorParam = embed.getAttribute('data-editor') === 'cm6' ? '&editor=cm6' : '';
+    iframe.src = `${base}/?sync=true${rowsParam}${optionParams}${editorParam}`;
 
     container.appendChild(iframe);
 
@@ -467,6 +469,13 @@
           const container = frame && frame.closest('.lms-widget-container');
           const key = container && container.getAttribute('data-lms-textarea-name');
           if (key) e.source.postMessage({ type: 'PYCOPAD_CONTEXT', payload: { key } }, '*');
+          return;
+        }
+        // A pad says which background its theme has, so the frame behind its rounded corners is the same (only for a frame this script made).
+        if (e.data && e.data.type === 'PYCOPAD_THEME') {
+          const frame = Array.from(document.querySelectorAll('iframe[data-lms-widget]')).find((f) => f.contentWindow === e.source);
+          const background = e.data.payload && e.data.payload.background;
+          if (frame && typeof background === 'string' && /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%\/]+\))$/i.test(background)) frame.style.background = background;
           return;
         }
         if (e.data && e.data.type === 'SYNC_HEIGHT') {

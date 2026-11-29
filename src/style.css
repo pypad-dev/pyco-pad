@@ -14,7 +14,7 @@
   --text-main: #d4d4d4;
   --text-header: #cccccc;
   --text-title: #9cdcfe;
-  --text-line-num: #606060;
+  --text-line-num: #858585;
   
   --border-color: #333333;
   --border-toolbar: #1e1e1e;
@@ -30,11 +30,17 @@
   --bg-panel-focus: #232325;
 
   --token-keyword: #569cd6;
+  --token-control: #c586c0;
+  --token-function: #dcdcaa;
+  --token-type: #4ec9b0;
+  --token-variable: #9cdcfe;
   --token-string: #ce9178;
-  --token-fstring: #f44747;
+  --token-fstring: #ce9178;
   --token-comment: #6a9955;
   --token-number: #b5cea8;
-  --token-decorator: #c586c0;
+  --token-decorator: #dcdcaa;
+  --code-text: #d4d4d4;
+  --selection-bg: #264f78;
 
   --editor-font-size: 11pt;
 
@@ -43,7 +49,7 @@
   --logo-pad: #E3BE3A; /* the Python yellow, dimmed slightly */
 }
 
-body.theme-light {
+.theme-light {
   --output-error: #d13438;
   --output-warning: #9a6700;
   --focus-line: #8fb0cf;
@@ -58,7 +64,7 @@ body.theme-light {
   --text-main: #333333;
   --text-header: #333333;
   --text-title: #005f9e;
-  --text-line-num: #999999;
+  --text-line-num: #237893;
   
   --border-color: #dddddd;
   --border-toolbar: #cccccc;
@@ -69,17 +75,23 @@ body.theme-light {
   --btn-primary-hover: #0062a3;
   
   --token-keyword: #0000ff;
+  --token-control: #af00db;
+  --token-function: #795e26;
+  --token-type: #267f99;
+  --token-variable: #001080;
   --token-string: #a31515;
-  --token-fstring: #811f3f;
+  --token-fstring: #a31515;
   --token-comment: #008000;
   --token-number: #098658;
-  --token-decorator: #267f99;
+  --token-decorator: #795e26;
+  --code-text: #000000;
+  --selection-bg: #add6ff;
 
   --logo-py: var(--token-keyword);
   --logo-pad: #b45309; /* Darker amber for contrast on light background */
 }
 
-body.theme-hc {
+.theme-hc {
   --bg-main: #000000;
   --bg-toolbar: #000000;
   --bg-panel: #000000;
@@ -103,12 +115,18 @@ body.theme-hc {
   --output-warning: #ffff00;
   --focus-line: #ffcc00;
   --bg-panel-focus: #000000;
-  --token-keyword: #ffff00;
-  --token-string: #00ff00;
-  --token-fstring: #ff00ff;
-  --token-comment: #00ffff;
-  --token-number: #ffaa00;
-  --token-decorator: #ff0000;
+  --token-keyword: #569cd6;
+  --token-control: #c586c0;
+  --token-function: #dcdcaa;
+  --token-type: #4ec9b0;
+  --token-variable: #9cdcfe;
+  --token-string: #ce9178;
+  --token-fstring: #ce9178;
+  --token-comment: #7ca668;
+  --token-number: #b5cea8;
+  --token-decorator: #dcdcaa;
+  --code-text: #ffffff;
+  --selection-bg: #ffffff55;
 
   --logo-py: #00ffff;
   --logo-pad: #ffcc00;
@@ -322,7 +340,7 @@ body.is-embedded .container {
   border-right: 1px solid var(--border-color);
 }
 .container.horizontal-split #output-wrapper .panel-header > span { display: flex; align-items: center; height: 24px; padding: 0 8px; }
-.container.horizontal-split #output-wrapper .panel-controls { flex-direction: column; align-self: stretch; }
+.container.horizontal-split #output-wrapper .panel-controls { flex-direction: column; flex-wrap: nowrap; align-self: stretch; margin-left: 0; }
 .container.horizontal-split #output-wrapper .panel-controls .btn-sm { height: 24px; padding: 0 8px; justify-content: flex-start; }
 .container.dragging #output-wrapper { transition: none; }
 @media (prefers-reduced-motion: reduce) {
@@ -346,13 +364,20 @@ body.is-embedded .container {
   border-bottom: 1px solid var(--border-color);
   flex-shrink: 0;
   display: flex;
+  flex-wrap: wrap; /* in a narrow panel the buttons go on a line of their own, not off the edge */
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: 0 10px;
 }
+
+.panel-header > span { display: flex; align-items: center; min-height: 24px; }
 
 .panel-controls {
   display: flex;
+  /* A button's text is 7.5px in from its edge, so the group hangs out by that at both ends: the text then lines up with the title on the left (when the group is on a line
+     of its own) and is the header's 15px from the right edge, and the gap between the words is 15px too: the same margin all round. */
+  margin: 0 -7.5px;
+  flex-wrap: wrap; /* on a line of its own (narrow panel) it starts under the left edge of the title, as space-between puts a lone item at the start */
   gap: 0;
   align-self: stretch;
   align-items: stretch;
@@ -363,7 +388,8 @@ body.is-embedded .container {
   background: transparent;
   border-color: transparent;
   border-radius: 0;
-  padding: 0 10px;
+  padding: 0 6.5px; /* (and a 1px transparent border: the text is 7.5px in) */
+  height: 24px; /* as tall as the title's line */
 }
 .panel-controls .btn-sm:hover { background-color: var(--btn-bg-hover); }
 
@@ -423,6 +449,7 @@ body.is-embedded .container {
 #highlighting {
   z-index: 1;
   background-color: var(--bg-panel);
+  color: var(--code-text);
   pointer-events: none;
 }
 
@@ -456,9 +483,17 @@ body.is-embedded .container {
   opacity: 0.6;
 }
 
+/* The CodeMirror 6 editor (?editor=cm6) is mounted in the code area, with its own line numbers; the textarea editor's layers and line numbers are not used. */
+body.uses-cm6 #highlighting, body.uses-cm6 #editing, body.uses-cm6 #line-numbers { display: none; }
+/* Selected text, in the colour the theme's IDE uses (the textarea's own text is transparent over the coloured layer, so its selection is a band) */
+#editing::selection, .cm-content ::selection, #history-view::selection { background-color: var(--selection-bg); }
+#editing::selection { color: transparent; }
+body.plain-editor #editing::selection { color: var(--code-text); }
+#cm-host { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; }
+
 /* Plain editor (a setting): the code is the textarea's own text, with no colour layer under it to keep in step. */
 body.plain-editor #highlighting { display: none; }
-body.plain-editor #editing { color: var(--text-main); background-color: var(--bg-panel); }
+body.plain-editor #editing { color: var(--code-text); background-color: var(--bg-panel); }
 
 /* The edit tools menu, from the hamburger before the logo. The button is a cell as tall as the toolbar, against its left edge (it cancels the
    toolbar's side padding), so it is not a small button nudged in from the rounded corner; the page's rounded corner clips it. It has no border, so
@@ -500,8 +535,11 @@ body.plain-editor #editing { color: var(--text-main); background-color: var(--bg
 #edit-menu-list[hidden] { display: none; }
 #edit-menu-list { max-height: calc(100vh - 52px); overflow-y: auto; } /* a short frame scrolls the menu instead of cutting it off */
 #edit-menu-list hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--border-color); }
-#edit-notice { padding: 4px 12px; font-size: 0.85em; background-color: var(--bg-header); color: var(--text-main); border-bottom: 1px solid var(--border-color); }
+#edit-notice { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 12px; font-size: 0.85em; background-color: var(--bg-header); color: var(--text-main); border-bottom: 1px solid var(--border-color); }
 #edit-notice[hidden] { display: none; }
+#edit-notice-close { flex: none; width: 24px; height: 24px; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; border-radius: 4px; justify-content: center; }
+#edit-notice-close::before { content: "\00d7"; font-size: 1.4em; line-height: 1; }
+#edit-notice-close:hover { background-color: var(--border-color); }
 #shortcuts-dialog .modal-content { width: min(360px, 92vw); }
 #shortcuts-dialog .modal-body { max-height: 70vh; overflow-y: auto; }
 #shortcuts-table { border-collapse: collapse; width: 100%; font-size: 0.9em; }
@@ -521,22 +559,7 @@ body.plain-editor #editing { color: var(--text-main); background-color: var(--bg
 #edit-menu-list button:focus-visible { background-color: var(--btn-bg-hover); }
 #edit-menu-list kbd { font-family: var(--font-code); font-size: 0.85em; opacity: 0.7; }
 
-/* The saved versions bar: one line at the bottom (arrows, the select of times, Close). An earlier version is shown over the code in a panel with a banner
-   (read-only; its text can be selected and copied; the code underneath is untouched). */
-#history-bar {
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 6px;
-  flex-shrink: 0;
-  padding: 3px 8px;
-  font-size: 0.85em;
-  background-color: var(--bg-toolbar);
-  border-top: 1px solid var(--border-toolbar);
-}
-#history-bar[hidden], #history-setting-row[hidden] { display: none; }
-#history-bar button { height: 24px; flex: none; }
-#hist-select { flex: 1 1 auto; min-width: 0; }
+/* The saved versions viewer: an earlier version is shown over the code in a panel, under a blue bar across the whole pad (read-only; its text can be selected and copied; the code underneath is untouched). */
 #history-panel {
   position: absolute;
   top: 0; left: 0;
@@ -558,6 +581,7 @@ body.plain-editor #editing { color: var(--text-main); background-color: var(--bg
   background-color: var(--btn-primary);
 }
 #hist-label { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; font-weight: 600; }
+#hist-label-count { font-weight: 400; opacity: 0.85; }
 #history-banner button { flex: none; height: 22px; color: #fff; background-color: rgba(255, 255, 255, 0.2); border-color: transparent; }
 #history-banner button:hover:not(:disabled) { background-color: rgba(255, 255, 255, 0.35); }
 #history-view {
@@ -579,6 +603,11 @@ body.viewing-history #line-numbers { visibility: hidden; }
 
 /* SYNTAX HIGHLIGHTING COLORS */
 .token-keyword { color: var(--token-keyword); }
+.token-control { color: var(--token-control); }
+.token-function { color: var(--token-function); }
+.token-type { color: var(--token-type); }
+.token-variable { color: var(--token-variable); }
+.token-plain { color: var(--code-text); }
 .token-string { color: var(--token-string); }
 .token-fstring { color: var(--token-fstring); }
 .token-comment { color: var(--token-comment); font-style: italic; }
@@ -601,7 +630,7 @@ button {
   background-color: var(--btn-bg);
 }
 
-body.theme-hc button {
+.theme-hc button {
   border-color: var(--text-main);
 }
 
@@ -616,7 +645,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 /* Pressed feedback; the hover colour is defined above. */
 .btn-run:active { filter: brightness(0.8); }
 
-body.theme-hc .btn-run { color: #fff; border: 1px solid #fff; }
+.theme-hc .btn-run { color: #fff; border: 1px solid #fff; }
 
 .btn-sm { padding: 2px 8px; font-size: 0.8em; }
 
@@ -640,7 +669,7 @@ body.theme-hc .btn-run { color: #fff; border: 1px solid #fff; }
 #editor-wrapper:focus-within #line-numbers { color: var(--text-header); border-right-color: var(--focus-line); }
 #output-wrapper:focus-within .panel-header { border-color: var(--focus-line); }
 #notes-pane:focus-within, #notes-pane:focus-within #notes { background-color: var(--bg-panel-focus); }
-body.theme-hc #notes:focus-visible { outline: 2px solid var(--focus-line); outline-offset: -2px; }
+.theme-hc #notes:focus-visible { outline: 2px solid var(--focus-line); outline-offset: -2px; }
 #notes-count { flex: none; padding: 2px 15px 6px; font-size: 0.8em; text-align: right; color: var(--output-warning); }
 #notes-count[hidden] { display: none; }
 /* No wrapping, so each row is one real line, as in the code editor. */
@@ -675,10 +704,10 @@ body.theme-hc #notes:focus-visible { outline: 2px solid var(--focus-line); outli
 .output-error { color: #f48771; }
 .output-success { color: #4ec9b0; font-style: italic; font-size: 1em; margin-top: 10px; display: block; }
 
-body.theme-light .output-error { color: #d13438; }
-body.theme-light .output-success { color: #107c41; }
-body.theme-hc .output-error { color: #ff0000; }
-body.theme-hc .output-success { color: #00ff00; }
+.theme-light .output-error { color: #d13438; }
+.theme-light .output-success { color: #107c41; }
+.theme-hc .output-error { color: #ff0000; }
+.theme-hc .output-success { color: #00ff00; }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: var(--bg-panel); }
@@ -707,7 +736,7 @@ body.theme-hc .output-success { color: #00ff00; }
   flex-direction: column;
 }
 
-body.theme-hc .modal-content { border: 2px solid #fff; }
+.theme-hc .modal-content { border: 2px solid #fff; }
 
 .modal-header {
   padding: 5px 12px;

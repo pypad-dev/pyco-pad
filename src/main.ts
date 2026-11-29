@@ -1,5 +1,7 @@
 import './style.css';
 import { Editor } from './editor';
+import { CmEditor } from './cm-editor';
+import type { CodeEditor } from './code-editor';
 import { SkulptRunner } from './skulpt-runner';
 import { HostSync } from './host-sync';
 import { AnswerPanel } from './answer-panel';
@@ -7,6 +9,7 @@ import { statusView } from './status';
 import { decode } from './code-image/format';
 import { readVersion } from './version';
 import { setupEditMenu } from './edit-menu';
+import { setupNoticeClose } from './notice';
 import { requestContext } from './context';
 import { HistoryStore, type Reason } from './history';
 import { setupHistoryBar } from './history-bar';
@@ -15,7 +18,9 @@ import type { HostMessage } from './types';
 
 declare var LZString: any;
 
-const editor = new Editor();
+// Which code editor: the textarea editor (the default), or the CodeMirror 6 one with `?editor=cm6` (docs/EDITOR.md).
+const urlParams = new URLSearchParams(window.location.search);
+const editor: CodeEditor = urlParams.get('editor') === 'cm6' ? new CmEditor() : new Editor();
 
 const loadCodeFromHash = () => {
   const hash = window.location.hash;
@@ -45,7 +50,6 @@ const runner = new SkulptRunner();
 const syncStatus = document.getElementById('sync-status') as HTMLElement;
 
 // --- URL PARAMETERS ---
-const urlParams = new URLSearchParams(window.location.search);
 const isSyncEnabled = urlParams.get('sync') === 'true';
 const isSafeModeVisible = urlParams.get('safeMode') === 'true';
 const targetRows = parseInt(urlParams.get('rows') || '0', 10);
@@ -69,6 +73,7 @@ const waiting: Array<{ text: string; reason: Reason }> = []; // taken before the
 const runButton = document.getElementById('btn-run') as HTMLButtonElement;
 const historyBar = setupHistoryBar({
     get isReadOnly() { return panel.isReadOnly; },
+    current: () => editor.getValue(),
     restore(text) {
         remember('restore'); // (the code from before stays in the list)
         panel.setValue(text);
@@ -77,6 +82,7 @@ const historyBar = setupHistoryBar({
     onViewing(viewing) {
         runButton.disabled = viewing; // (Run would run the code underneath, not the version on view)
         document.body.classList.toggle('viewing-history', viewing);
+        editor.setInert(viewing); // (no focus, no typing into the code that is not on show)
     }
 }, () => store);
 
@@ -87,7 +93,7 @@ function remember(reason: Reason) {
         return;
     }
     if (!text.trim() && store.list().length === 0) return; // nothing to recover yet
-    if (store.record(text, reason)) historyBar.refresh();
+    store.record(text, reason);
 }
 
 if (isSyncEnabled && window.parent !== window) {
@@ -184,7 +190,7 @@ if (isSyncEnabled) {
         sync.handleMessage(msg);
     });
 
-    document.getElementById('editing')?.addEventListener('input', () => sync.notifyInput());
+    editor.onInput(() => sync.notifyInput());
     panel.onChange = () => sync.notifyInput();
     editor.onRepaired = () => { remember('repair'); sync.notifyInput(); }; // what is shown is what is saved
 
@@ -202,13 +208,18 @@ const fontSizeDisplay = document.getElementById('font-size-display') as HTMLElem
 
 // 1. Theme Persistence
 function applyTheme(theme: string) {
-    document.body.classList.remove('theme-light', 'theme-hc');
-    if (theme === 'light') {
-        document.body.classList.add('theme-light');
-    } else if (theme === 'hc') {
-        document.body.classList.add('theme-hc');
+    // on the page as well as the body, so the corners and edges outside the body take the theme's background too
+    for (const el of [document.documentElement, document.body]) {
+        el.classList.remove('theme-light', 'theme-hc');
+        if (theme === 'light') el.classList.add('theme-light');
+        else if (theme === 'hc') el.classList.add('theme-hc');
     }
     themeSelect.value = theme;
+    // The page that frames the pad paints its frame behind the pad's rounded corners: tell it this theme's background, so no edge is left in another theme's colour.
+    if (window.parent !== window) {
+        const background = getComputedStyle(document.body).backgroundColor;
+        window.parent.postMessage({ type: 'PYCOPAD_THEME', payload: { background } }, '*');
+    }
 }
 
 let savedTheme = 'dark';
@@ -247,14 +258,14 @@ plainCheckbox.addEventListener('change', () => {
     }
 });
 
-// Saved versions: the Settings button (shown only where versions are kept, above) opens the bar and closes Settings. The bar is not remembered between page loads.
+// Saved versions: the Settings button (shown only where versions are kept, above) closes Settings and opens the viewer on the newest saved version. It is not remembered between page loads.
 document.getElementById('history-open')!.addEventListener('click', () => {
     closeSettings();
     historyBar.open();
-    (document.getElementById('hist-select') as HTMLElement).focus();
 });
 
 setupEditMenu(editor);
+setupNoticeClose();
 
 // 2. Font Size Persistence & Height Scaling
 let currentFontSize = readSavedFontSize(localStorage);

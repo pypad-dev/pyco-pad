@@ -552,3 +552,28 @@ describe('Editor and an earlier version shown over it', () => {
   });
 });
 
+describe('Editor as a code editor for the rest of the pad', () => {
+  it('tells listeners about typing and edits, not about setValue', async () => {
+    const editor = await makeEditor();
+    const ta = $<HTMLTextAreaElement>('editing');
+    let calls = 0;
+    editor.onInput(() => calls++);
+    editor.setValue('x');
+    expect(calls).toBe(0);
+    ta.value = 'xy';
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(calls).toBe(1);
+    ta.setSelectionRange(0, 0);
+    editor.applyTool('indent');
+    expect(calls).toBeGreaterThan(1);
+  });
+  it('can be switched off while an earlier version is shown, and on again', async () => {
+    const editor = await makeEditor();
+    const ta = $<HTMLTextAreaElement>('editing');
+    editor.setInert(true);
+    expect(ta.hasAttribute('inert')).toBe(true);
+    editor.setInert(false);
+    expect(ta.hasAttribute('inert')).toBe(false);
+  });
+});
+

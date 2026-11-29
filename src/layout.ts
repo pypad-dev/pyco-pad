@@ -36,7 +36,8 @@ export class PanelLayout {
   private output = document.getElementById('output');
   private layoutIcon = document.getElementById('layout-icon') as HTMLElement;
 
-  constructor(private editing: HTMLTextAreaElement) {
+  /** `code` is the element the code's line height and padding are read from. */
+  constructor(private code: HTMLElement) {
     try {
       const saved = parseInt(localStorage.getItem('py_ide_layout') || '0', 10);
       if (saved === 0 || saved === 1 || saved === 2) this.mode = saved;
@@ -119,7 +120,7 @@ export class PanelLayout {
       content = range.getBoundingClientRect().height + parseFloat(outputStyle.paddingTop) + parseFloat(outputStyle.paddingBottom);
     }
 
-    const codeStyle = getComputedStyle(this.editing);
+    const codeStyle = getComputedStyle(this.code);
     const lineHeight = parseFloat(codeStyle.lineHeight) || 22;
     const codePadding = parseFloat(codeStyle.paddingTop) + parseFloat(codeStyle.paddingBottom);
     const reserved = KEEP_CODE_LINES * lineHeight + codePadding + this.resizer.offsetHeight;

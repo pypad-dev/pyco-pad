@@ -87,12 +87,12 @@
   </div>
 
   <div id="sync-warning" role="alert" hidden></div>
-  <div id="edit-notice" role="status" hidden></div>
+  <div id="edit-notice" hidden><span id="edit-notice-text" role="status"></span><button type="button" id="edit-notice-close" aria-label="Dismiss message"></button></div>
   <!-- Saved versions: the blue bar across the whole pad while an earlier version is shown -->
   <div id="history-banner" hidden>
     <button type="button" id="hist-banner-older" aria-label="Older version" title="Older version">&#9664;</button>
     <button type="button" id="hist-banner-newer" aria-label="Newer version" title="Newer version">&#9654;</button>
-    <span id="hist-label" role="status"><span id="hist-label-text"></span> <span id="hist-label-time"></span></span>
+    <span id="hist-label" role="status"><span id="hist-label-text"></span> <span id="hist-label-time"></span> <span id="hist-label-count"></span></span>
     <button type="button" id="hist-restore" class="btn-sm" title="Put this version back as your code. Your code as it is now is kept in the list.">Restore</button>
     <button type="button" id="hist-back" class="btn-sm" title="Back to your current code">Back</button>
   </div>
@@ -142,13 +142,6 @@
 
   <!-- Settings Modal -->
   <!-- Saved versions (switched on in Settings) -->
-  <div id="history-bar" hidden>
-    <button type="button" id="hist-older" aria-label="Older version" title="Older version">&#9664;</button>
-    <select id="hist-select" aria-label="Saved versions"></select>
-    <button type="button" id="hist-newer" aria-label="Newer version" title="Newer version">&#9654;</button>
-    <button type="button" id="hist-close" class="btn-sm" aria-label="Close saved versions" title="Close saved versions">Close</button>
-  </div>
-
   <div id="settings-modal" class="modal-overlay" style="display: none;">
     <div class="modal-content">
       <div class="modal-header">

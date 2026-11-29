@@ -6,15 +6,20 @@ export const FONT = "14px Consolas, Monaco, 'Courier New', monospace";
 export const LINE_HEIGHT = 22.4;
 export const PADDING = 20;
 
+// VS Code's Dark+ colours, as the pad's dark theme has them (style.css).
 export const THEME: Record<string, string> = {
   background: '#1e1e1e',
   plain: '#d4d4d4',
   keyword: '#569cd6',
+  control: '#c586c0',
+  function: '#dcdcaa',
+  type: '#4ec9b0',
+  variable: '#9cdcfe',
   string: '#ce9178',
-  fstring: '#f44747',
+  fstring: '#ce9178',
   comment: '#6a9955',
   number: '#b5cea8',
-  decorator: '#c586c0',
+  decorator: '#dcdcaa',
 };
 
 export interface Segment {
@@ -34,7 +39,7 @@ export function toLines(code: string): Segment[][] {
       });
     } else if (node instanceof HTMLElement) {
       const token = [...node.classList].find((c) => c.startsWith('token-'));
-      const next = node.style.color ? THEME.plain : token ? (THEME[token.slice(6)] ?? color) : color;
+      const next = token ? (THEME[token.slice(6)] ?? color) : color;
       node.childNodes.forEach((child) => walk(child, next));
     }
   };

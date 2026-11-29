@@ -1,13 +1,15 @@
 import { highlightPython } from './highlight';
 import { cleanPaste } from './paste';
 import { PanelLayout } from './layout';
-import { INDENT, applyTool, lineStart, type Tool } from './edit-tools';
+import type { CodeEditor } from './code-editor';
+import { INDENT, applyTool, type Tool } from './edit-tools';
+import { indentBackspaceRange, newlineWithIndent } from './indent';
 
 // Above this size the colouring is skipped so a huge paste can never stall the page.
 const MAX_HIGHLIGHT_CHARS = 200_000;
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-export class Editor {
+export class Editor implements CodeEditor {
   private editing: HTMLTextAreaElement;
   private highlighting: HTMLElement;
   private highlightingContent: HTMLElement;
@@ -84,6 +86,14 @@ export class Editor {
     return true;
   }
   
+  public onInput(listener: () => void) {
+    this.editing.addEventListener('input', listener);
+  }
+
+  public setInert(inert: boolean) {
+    this.editing.toggleAttribute('inert', inert); // (no focus, no typing into the code that is not on show)
+  }
+
   public getValue(): string {
     return this.editing.value;
   }
@@ -231,61 +241,6 @@ export class Editor {
     }
   }
   
-  private getLineIndent(text: string, index: number): string {
-    const start = lineStart(text, index);
-    let i = start;
-    while (i < text.length && (text[i] === ' ' || text[i] === '\t')) {
-        i++;
-    }
-    return text.substring(start, i);
-  }
-  
-  private findMatchingBracket(text: string, closeIndex: number): number | null {
-    const closeChar = text[closeIndex];
-    const openChar = closeChar === ')' ? '(' : (closeChar === ']' ? '[' : '{');
-    let depth = 1;
-    for (let i = closeIndex - 1; i >= 0; i--) {
-        const c = text[i];
-        if (c === closeChar) depth++;
-        else if (c === openChar) depth--;
-        if (depth === 0) return i;
-    }
-    return null;
-  }
-  
-  private analyzeLineBrackets(line: string) {
-    let stack = [];
-    let inString = false;
-    let stringChar: string | null = null;
-    for (let i = 0; i < line.length; i++) {
-        const char = line[i];
-        if (inString) {
-            if (char === stringChar && line[i - 1] !== '\\') inString = false;
-            continue;
-        }
-        if (char === '"' || char === "'") {
-            inString = true;
-            stringChar = char;
-            continue;
-        }
-        if (char === '#') break;
-
-        if (['(', '[', '{'].includes(char)) {
-            stack.push({ char, index: i });
-        } else if ([']', ')', '}'].includes(char)) {
-            if (stack.length > 0) {
-                const last = stack[stack.length - 1];
-                if ((char === ']' && last.char === '[') ||
-                    (char === ')' && last.char === '(') ||
-                    (char === '}' && last.char === '{')) {
-                    stack.pop();
-                }
-            }
-        }
-    }
-    return stack;
-  }
-
   private handleKeyDown(e: KeyboardEvent) {
     if (this.isReadOnly) return;
 
@@ -315,18 +270,13 @@ export class Editor {
     }
     else if (e.key === "Backspace") {
         // (with Ctrl, Alt or Cmd held it deletes a word or a line: the browser's, not ours)
-        if (start === end && start > 0 && !e.ctrlKey && !e.altKey && !e.metaKey) {
-            const lineStartIndex = lineStart(val, start);
-            const textBeforeCursor = val.substring(lineStartIndex, start);
-
-            if (/^\s+$/.test(textBeforeCursor) && textBeforeCursor.length >= 4) {
-                const fourCharsBefore = val.substring(start - 4, start);
-                if (fourCharsBefore === "    ") {
-                    e.preventDefault();
-                    textarea.selectionStart = start - 4;
-                    textarea.selectionEnd = start;
-                    this.deleteSelectedText();
-                }
+        if (start === end && !e.ctrlKey && !e.altKey && !e.metaKey) {
+            const range = indentBackspaceRange(val, start);
+            if (range) {
+                e.preventDefault();
+                textarea.selectionStart = range.from;
+                textarea.selectionEnd = range.to;
+                this.deleteSelectedText();
             }
         }
     }
@@ -337,50 +287,7 @@ export class Editor {
             return;
         }
         e.preventDefault();
-        const lineStartIndex = lineStart(val, start);
-        const currentLine = val.substring(lineStartIndex, start);
-        const trimmed = currentLine.trimEnd();
-
-        let nextIndent = "";
-        const bracketStack = this.analyzeLineBrackets(currentLine);
-        const lineWithoutComment = currentLine.split('#')[0].trimEnd();
-
-        if (bracketStack.length > 0) {
-            const lastOpen = bracketStack[bracketStack.length - 1];
-            nextIndent = " ".repeat(lastOpen.index + 1);
-        }
-        else if (lineWithoutComment.endsWith(":")) {
-            const beforeColon = lineWithoutComment.slice(0, -1).trimEnd();
-            const lastCharBeforeColon = beforeColon.charAt(beforeColon.length - 1);
-            if ([')', ']', '}'].includes(lastCharBeforeColon)) {
-                const closeIndex = lineStartIndex + currentLine.lastIndexOf(lastCharBeforeColon);
-                const openIndex = this.findMatchingBracket(val, closeIndex);
-                if (openIndex !== null) {
-                    nextIndent = this.getLineIndent(val, openIndex) + "    ";
-                } else {
-                    nextIndent = this.getLineIndent(val, start) + "    ";
-                }
-            } else {
-                nextIndent = this.getLineIndent(val, start) + "    ";
-            }
-        }
-        else if ([')', ']', '}'].includes(trimmed.charAt(trimmed.length - 1))) {
-            const lastChar = trimmed.charAt(trimmed.length - 1);
-            const closeIndex = lineStartIndex + currentLine.lastIndexOf(lastChar);
-            const openIndex = this.findMatchingBracket(val, closeIndex);
-            if (openIndex !== null) {
-                nextIndent = this.getLineIndent(val, openIndex);
-            } else {
-                nextIndent = this.getLineIndent(val, start);
-            }
-        }
-        else {
-            nextIndent = this.getLineIndent(val, start);
-        }
-
-        const insertion = "\n" + nextIndent;
-        this.insertTextAtCursor(insertion);
-
+        this.insertTextAtCursor(newlineWithIndent(val, start));
         requestAnimationFrame(() => {
             this.syncScroll();
         });

@@ -4,14 +4,14 @@ The pad keeps versions of a student's answer in their own browser, so work can b
 
 ## For the student or proctor
 
-Settings has a **See saved history** button. It only appears where versions are being kept (see "What it needs"); it closes Settings and opens the bar, which is not remembered between page loads. The bar is one line at the bottom of the pad:
+Settings has a **See saved history** button. It only appears where versions are being kept (see "What it needs"). It closes Settings and opens the viewer, which is **one blue bar across the whole pad**, above the code and the output, on one line: **◀ ▶** arrows, **Previous version: 08:30:34 (2 of 9)** (hover for why it was taken), **Restore** and **Back**. There is no other bar.
 
-- **◀ older**, a select of **Latest** and then the time of each saved version (newest first; hover for why it was taken), **newer ▶**, and **Close**;
-- choosing a version puts a **blue bar across the whole pad**, above the code and the output, on one line: arrows, **Previous version: 08:30:34**, **Restore** and **Back**;
-- the version is shown **read-only over the code**. Its text is real text in the page: it can be selected and copied with the usual keys (to take just one function from it, say), without restoring anything;
-- while it is shown the code box underneath is switched off (`inert`), so nothing typed can land in code that is not on show, the code and what is saved to Moodle are not touched, the line numbers are hidden (they are the current code's), and Run is off;
-- **Restore** puts the version back as the answer (and Moodle saves it), and says "Restored the version from 08:30:34. Your code from before is saved as 08:35:10." under the toolbar. It asks nothing first: restoring cannot lose work, because the code as it was is taken as a version before the new one goes in, and it is named in that message. It is not offered in a read-only pad;
-- **Back** (or Escape, or choosing Latest, or stepping newer past the newest) returns to the current code.
+- It opens on the **newest** saved version (or says "No saved history yet.").
+- The arrows step to older and newer ones. ◀ is off at the oldest, ▶ at the newest.
+- The version is shown **read-only over the code**. Its text is real text in the page: it can be selected and copied with the usual keys (to take just one function from it, say), without restoring anything.
+- While it is shown the code box underneath is switched off (`inert`), so nothing typed can land in code that is not on show; the code and what is saved to Moodle are not touched; the line numbers are hidden (they are the current code's); and Run is off.
+- **Restore** puts the version back as the answer (and Moodle saves it), and says "Restored the version from 08:30:34. Your code from before is saved as 08:35:10." under the toolbar. It asks nothing first: restoring cannot lose work, because the code as it was is taken as a version before the new one goes in, and it is named in that message. It is not offered in a read-only pad.
+- **Back** (or Escape) closes the viewer and returns to the current code. It is not remembered between page loads.
 
 ## When a version is taken
 
