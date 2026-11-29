@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PycoPad setup check</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 0; padding: 12px 16px; }
+  progress { width: 100%; }
+  #result { font-weight: 600; margin: .5em 0 0; }
+  #detail { margin: .25em 0 0; }
+</style>
+</head>
+<body>
+<progress id="bar" value="0" max="1" aria-label="Files loaded"></progress>
+<p id="result" role="status">Loading the files the Python pad needs&hellip;</p>
+<p id="detail"></p>
+<script>
+// Loads every file of this version (files.json lists them), then asks the browser whether it kept them.
+// The browser keeps files for the page and frame that asked, so this runs inside the course page, the same way the pad does.
+(async function () {
+  const result = document.getElementById('result'), detail = document.getElementById('detail'), bar = document.getElementById('bar');
+  const say = (text, more) => { result.textContent = text; detail.textContent = more || ''; };
+  if (window.top === window) { say('Open this from your course page.', 'Run on its own, this check says nothing about how the course page will load.'); bar.hidden = true; return; }
+  let files;
+  try {
+    const response = await fetch('files.json');
+    if (!response.ok) throw new Error(response.status);
+    files = (await response.json()).files.map((f) => f.path);
+  } catch (e) { say('No list of files for this version.', 'The check needs version 1.2.0 or later.'); bar.hidden = true; return; }
+
+  bar.max = files.length;
+  const failed = [];
+  for (const path of files) {
+    try { const r = await fetch(path); if (!r.ok) throw new Error(path); await r.arrayBuffer(); } catch (e) { failed.push(path); }
+    bar.value += 1;
+  }
+  if (failed.length) { say(`Could not load ${failed.length} of ${files.length} files.`, failed.slice(0, 5).join(', ') + (failed.length > 5 ? ', …' : '') + ' Tell your teacher.'); return; }
+
+  // Ask the browser for each file from its store only: a file it did not keep fails here
+  let kept = 0;
+  try {
+    for (const path of files) { const r = await fetch(path, { cache: 'only-if-cached', mode: 'same-origin' }); if (r.ok) kept += 1; }
+  } catch (e) { say(`Loaded all ${files.length} files.`, 'This browser cannot say whether it kept them.'); return; }
+  if (kept === files.length) say(`Ready: all ${files.length} files are kept on this computer.`, 'The rest of the quiz can use them without asking the website again.');
+  else say(`Loaded all ${files.length} files, but this browser kept only ${kept}.`, 'It may be set to clear its stored files. Tell your teacher.');
+})();
+</script>
+</body>
+</html>

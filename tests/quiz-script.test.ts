@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const source = readFileSync('public/pycopad-mdl-quiz.js', 'utf8');
 
@@ -21,6 +21,8 @@ const loaded = () => [...document.head.querySelectorAll('script')].map((s) => s.
 
 beforeEach(() => {
   delete (window as any).__pycopadButtonsLoading;
+  delete (window as any).__pycopadImagesLoading;
+  delete (window as any).PycoPadCodeImages;
   delete (window as any).__pythonIdeHeightListenerAttached;
   delete (window as any).LMS_WIDGET_MANAGER_URL;
   delete (window as any).LMSWidgetManager;
@@ -40,3 +42,162 @@ describe('the quiz script', () => {
     expect((window as any).__pycopadButtonsLoading).toBe(true);
   });
 });
+
+describe('code images on the page', () => {
+  const image = '<div data-code-image="eCA9IDE">fallback</div>';
+  const withImage = (attributes = '') => { run(attributes); document.querySelector('.formulation')!.insertAdjacentHTML('beforeend', image); };
+
+  it('loads code-images.js from its own folder when the page has a code image', () => {
+    document.head.innerHTML = '';
+    document.body.innerHTML = image;
+    const tag = document.createElement('script');
+    tag.src = 'https://pad.example/v1.2.0/pycopad-mdl-quiz.js';
+    document.body.appendChild(tag);
+    Object.defineProperty(document, 'currentScript', { value: tag, configurable: true });
+    new Function(source)();
+    expect(loaded()).toContain('https://pad.example/v1.2.0/code-images.js');
+  });
+  it('works without a pad on the page: a question that is only text and a code image', () => {
+    document.head.innerHTML = '';
+    document.body.innerHTML = image;
+    const tag = document.createElement('script');
+    tag.src = 'https://pad.example/v1.2.0/pycopad-mdl-quiz.js';
+    Object.defineProperty(document, 'currentScript', { value: tag, configurable: true });
+    new Function(source)();
+    expect(loaded()).toEqual(['https://pad.example/v1.2.0/code-images.js']);
+  });
+  it('loads nothing extra when the page has none', () => {
+    run();
+    expect(loaded()).not.toContain('https://pad.example/v1.1.0/code-images.js');
+  });
+  it('asks a loaded drawer to draw again rather than loading it twice', () => {
+    let calls = 0;
+    (window as any).PycoPadCodeImages = { render: () => calls++ };
+    document.head.innerHTML = '';
+    document.body.innerHTML = image;
+    const tag = document.createElement('script');
+    tag.src = 'https://pad.example/v1.2.0/pycopad-mdl-quiz.js';
+    Object.defineProperty(document, 'currentScript', { value: tag, configurable: true });
+    new Function(source)();
+    expect(calls).toBe(1);
+    expect(loaded()).toEqual([]);
+  });
+});
+
+describe('the setup check', () => {
+  const page = (attributes: string) => {
+    (window as any).fetch = () => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)) });
+    document.head.innerHTML = '';
+    document.body.innerHTML = '<p>Setup</p>';
+    const tag = document.createElement('script');
+    tag.src = 'https://pad.example/v1.2.0/pycopad-mdl-quiz.js';
+    for (const a of attributes.split(' ').filter(Boolean)) tag.setAttribute(a, '');
+    document.body.appendChild(tag);
+    Object.defineProperty(document, 'currentScript', { value: tag, configurable: true });
+    new Function(source)();
+  };
+  it('shows a frame of the site\'s setup page where the script is, only when asked', () => {
+    page('');
+    expect(document.querySelector('iframe')).toBeNull();
+    page('data-preload');
+    expect(document.querySelector('iframe')?.getAttribute('src')).toBe('https://pad.example/v1.2.0/setup');
+    expect(document.querySelectorAll('iframe')).toHaveLength(1);
+  });
+  it('says the page\'s own scripts are ready when they all load, and names the one that does not', async () => {
+    page('data-preload');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(document.querySelector('[role=status]')?.textContent).toContain('ready');
+    (window as any).fetch = (url: string) => Promise.resolve({ ok: !url.endsWith('code-images.js'), arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)) });
+    document.body.innerHTML = '<p>Setup</p>';
+    const tag = document.createElement('script');
+    tag.src = 'https://pad.example/v1.2.0/pycopad-mdl-quiz.js';
+    tag.setAttribute('data-preload', '');
+    document.body.appendChild(tag);
+    Object.defineProperty(document, 'currentScript', { value: tag, configurable: true });
+    new Function(source)();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(document.querySelector('[role=status]')?.textContent).toContain('could not load: code-images.js');
+  });
+});
+
+describe('the start check', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+  const fallback = '<p data-pycopad-fallback>If you see only this message, tell an invigilator.</p>';
+  const start = () => {
+    document.head.innerHTML = '';
+    document.body.innerHTML = fallback;
+    const tag = document.createElement('script');
+    tag.src = 'https://pad.example/v1.2.0/pycopad-mdl-quiz.js';
+    tag.setAttribute('data-start-check', '');
+    document.body.appendChild(tag);
+    Object.defineProperty(document, 'currentScript', { value: tag, configurable: true });
+    new Function(source)();
+    const frame = document.querySelector('iframe') as HTMLIFrameElement;
+    return { frame, status: () => document.querySelector('[role=status]')!.textContent ?? '' };
+  };
+  // jsdom draws nothing, so stand in for code-images.js: the image is drawn as soon as it is asked for
+  const drawImages = () => document.querySelectorAll('[data-code-image]').forEach((el) => el.replaceChildren(document.createElement('canvas')));
+  const fromPad = (frame: HTMLIFrameElement, payload: unknown, source: unknown = frame.contentWindow) => {
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'PYCOPAD_OUTPUT', payload }, source: source as Window }));
+  };
+
+  it('hides the page\'s own text and shows the code image and a pad that runs hello world, from its own folder', () => {
+    const { frame, status } = start();
+    expect((document.querySelector('[data-pycopad-fallback]') as HTMLElement).hidden).toBe(true);
+    expect(frame.getAttribute('src')).toBe('https://pad.example/v1.2.0/?autorun=true&shareOutput=true#b=cHJpbnQoImhlbGxvIHdvcmxkIik');
+    expect(document.querySelector('[data-code-image="cHJpbnQoImhlbGxvIHdvcmxkIik"]')).not.toBeNull();
+    expect(status()).toContain('Checking');
+  });
+  it('says it is ready only when the image is drawn and the pad printed exactly hello world', () => {
+    const { frame, status } = start();
+    drawImages();
+    fromPad(frame, { error: null, text: 'hello world' });
+    vi.advanceTimersByTime(600);
+    expect(status()).toContain('loaded and run');
+  });
+  it('is not fooled by other output, an error, or a message from another frame', () => {
+    const { frame, status } = start();
+    drawImages();
+    fromPad(frame, { error: null, text: 'hello' });
+    fromPad(frame, { error: 'NameError: x', text: 'hello world' });
+    fromPad(frame, { error: null, text: 'hello world' }, window);
+    vi.advanceTimersByTime(600);
+    expect(status()).toContain('Checking');
+  });
+  it('names what did not load once the wait is over', () => {
+    const { status } = start();
+    vi.advanceTimersByTime(20001);
+    expect(status()).toBe('Not working: the example code box and the code pad did not load. Tell an invigilator before you start.');
+  });
+  it('names only the pad when the image is fine', () => {
+    const { status } = start();
+    drawImages();
+    vi.advanceTimersByTime(20001);
+    expect(status()).toContain('the code pad did not load');
+    expect(status()).not.toContain('example code box');
+  });
+});
+
+describe('the wording of the checks', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.useRealTimers(); delete (window as any).PYTHON_IDE_STRINGS; });
+  const start = (strings?: object) => {
+    if (strings) (window as any).PYTHON_IDE_STRINGS = strings; else delete (window as any).PYTHON_IDE_STRINGS;
+    document.head.innerHTML = '';
+    document.body.innerHTML = '';
+    const tag = document.createElement('script');
+    tag.src = 'https://pad.example/v1.2.0/pycopad-mdl-quiz.js';
+    tag.setAttribute('data-start-check', '');
+    document.body.appendChild(tag);
+    Object.defineProperty(document, 'currentScript', { value: tag, configurable: true });
+    new Function(source)();
+  };
+  it('can be changed by a page that sets just those strings first, the rest keeping their wording', () => {
+    start({ checkNotWorking: 'Rhywbeth o\u2019i le: {parts}', checkImagePart: 'y blwch', checkPadPart: 'y pad', checkJoin: ' a ' });
+    vi.advanceTimersByTime(20001);
+    expect(document.querySelector('[role=status]')?.textContent).toBe('Rhywbeth o\u2019i le: y blwch a y pad');
+    expect((window as any).PYTHON_IDE_STRINGS.useCodeBtn).toBe('Use');
+  });
+});
+

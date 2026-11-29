@@ -1,10 +1,10 @@
-// The code the pad opens with at code-image: a Python function that turns code into the iframe to paste into a question.
+// The code the pad opens with at code-image: a Python function that turns code into the element to paste into a question.
 // Skulpt's base64 module is not implemented, so the function carries its own few lines of base64.
-// `site` is the address of the folder this page is served from, so the iframe it makes loads the same version.
-export function starterCode(site: string): string {
-  return `# Code as an image: makes an iframe that shows your code as a picture, so it cannot
+export function starterCode(): string {
+  return `# Code as an image: makes an element that shows your code as a picture, so it cannot
 # be selected or copied. Put your code between the triple quotes, press Run, and
-# paste the iframe from the output into the question. (Screenshots still work.)
+# paste the line from the output into the question. The PycoPad script in the
+# question draws it. (Screenshots still work.)
 # ALT is read aloud by screen readers: leave it empty to say only that it is code.
 
 CODE = """
@@ -15,7 +15,6 @@ for val in range(6):
         print("dog")
 """
 ALT = ""
-SITE = "${site}"  # the version that draws it: for an exam, use an exact one such as v1.1.0
 
 ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 
@@ -43,16 +42,13 @@ def percent(text):
     return out
 
 
-def code_image_iframe(code, alt=""):
-    code = code.strip("\\n")
-    data = base64url(code.encode("utf-8"))
+def code_image_html(code, alt=""):
+    data = base64url(code.strip("\\n").encode("utf-8"))
     if alt:
-        data += "&alt=" + percent(alt)
-    height = -(-((code.count("\\n") + 1) * 224 + 400) // 10)
-    return ('<iframe src="' + SITE + '/code-image#' + data + '" title="Code (image)" '
-            'width="100%" height="' + str(height) + '" style="border:0"></iframe>')
+        data += "&amp;alt=" + percent(alt)
+    return '<div data-code-image="' + data + '">Code, shown as an image by the PycoPad script</div>'
 
 
-print(code_image_iframe(CODE, ALT))
+print(code_image_html(CODE, ALT))
 `;
 }

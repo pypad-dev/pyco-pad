@@ -45,6 +45,10 @@ const isSyncEnabled = urlParams.get('sync') === 'true';
 const isSafeModeVisible = urlParams.get('safeMode') === 'true';
 const targetRows = parseInt(urlParams.get('rows') || '0', 10);
 // Notes and saved output only mean something when there is an answer to save them with.
+// Two options for a page that frames the pad: autorun runs the code once it has loaded (a check that Python works), and shareOutput tells
+// the page how each run ended, as { type: 'PYCOPAD_OUTPUT', payload: { text, ok } }. A pad says nothing to its page unless asked.
+const autorun = urlParams.get('autorun') === 'true';
+const shareOutput = urlParams.get('shareOutput') === 'true' && window.parent !== window;
 const answerOptions = {
     notes: isSyncEnabled && urlParams.get('notes') === 'true',
     output: isSyncEnabled && urlParams.get('saveOutput') === 'true'
@@ -66,10 +70,13 @@ if (isSafeModeVisible) {
 }
 
 // UI Setup
-document.getElementById('btn-run')?.addEventListener('click', () => {
+const run = () => {
     panel.beforeRun();
     runner.runCode(editor.getValue());
-});
+};
+document.getElementById('btn-run')?.addEventListener('click', run);
+if (shareOutput) runner.onRunEnd = (result) => window.parent.postMessage({ type: 'PYCOPAD_OUTPUT', payload: result }, '*');
+if (autorun) run();
 
 const btnShare = document.getElementById('btn-share');
 if (isSyncEnabled && btnShare) {

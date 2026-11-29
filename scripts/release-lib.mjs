@@ -66,15 +66,15 @@ const MAX_RULES = 100;
  * Cloudflare's headers file, at the site's root.
  * The list of versions is public, and the question builder reads it from the site; a copy of the builder opened from a file (or from another
  * address) can only read it if the site allows that.
- * Every release folder says how long it may be kept, so a browser that has the files does not ask the site again (each ask is a connection a
+ * Every release folder can be read from any page (the setup check fetches its files from a question page), and says how long it may be kept, so a browser that has the files does not ask the site again (each ask is a connection a
  * school firewall can interfere with). The rules must not overlap: where two match, Cloudflare joins their values.
  * The root, from before versions, is left as it was.
  */
 export function siteHeaders(folders) {
-    const rules = [['/versions.json', 'Access-Control-Allow-Origin: *']];
-    for (const f of [...folders].sort()) rules.push([`/${f}/*`, `Cache-Control: ${/^v\d+\.\d+\.\d+$/.test(f) ? KEEP_EXACT : KEEP_MOVING}`]);
+    const rules = [['/versions.json', ['Access-Control-Allow-Origin: *']]];
+    for (const f of [...folders].sort()) rules.push([`/${f}/*`, [`Cache-Control: ${/^v\d+\.\d+\.\d+$/.test(f) ? KEEP_EXACT : KEEP_MOVING}`, 'Access-Control-Allow-Origin: *']]);
     if (rules.length > MAX_RULES) throw new Error(`${rules.length} headers rules is more than Cloudflare allows (${MAX_RULES}): the headers need a different shape`);
-    return rules.map(([path, header]) => `${path}\n  ${header}\n`).join('');
+    return rules.map(([path, headers]) => `${path}\n${headers.map((h) => `  ${h}\n`).join('')}`).join('');
 }
 
 /** Every file under a folder (not the list itself or a hidden file), with its size, for /files.json: a page can fetch them all to have them kept. Paths are relative and sorted. */

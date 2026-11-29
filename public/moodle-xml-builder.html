@@ -44,7 +44,7 @@
   hr.qrule { border:0; border-top:1px solid var(--line); margin:0 0 8px; }
   #qwrap { container-type:inline-size; }
   #qwrap textarea.grow { overflow:hidden; resize:none; }
-  pre#snippet { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 8px; margin:0; white-space:pre-wrap; word-break:break-all; font-size:.8rem; user-select:all; }
+  pre#snippet, pre#start-snippet { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 8px; margin:0; white-space:pre-wrap; word-break:break-all; font-size:.8rem; user-select:all; }
   .tabs { display:flex; margin:0 6px; }
   [role=tab] { border-radius:0; background:transparent; }
   [role=tab]:first-child { border-radius:6px 0 0 6px; }
@@ -174,6 +174,8 @@
     
     <p class="hint" style="margin-bottom:4px">Added to the question text of every PycoPad question:</p>
     <pre id="snippet"></pre>
+    <p class="hint" style="margin-bottom:4px">For the quiz's Description (shown on the Start attempt page), to check before the attempt that the code boxes load:</p>
+    <pre id="start-snippet"></pre>
     <p class="hint">Version: a minor's folder (such as v1.0) gets that minor's fixes and nothing that could change how a question behaves, so it suits a course; an exact version (v1.0.0) never changes, for an exam. Questions keep the version they were exported with.</p>
     <p class="hint">PycoPad needs a plain-text answer box so the student's code is stored as typed, and Moodle must allow scripts in question text.</p>
   
@@ -271,7 +273,7 @@ function inlineMd(text) {
 }
 // A small Markdown subset: fenced code, headings, lists, paragraphs, inline code/bold/italic/links.
 // Raw HTML in the source is shown as text, not passed through.
-// A code image (docs/CODE-IMAGE.md) is the one piece of raw HTML the builder lets through. It is rebuilt from its address and height,
+// A code image (docs/CODE-IMAGE.md) is the one piece of raw HTML the builder lets through. It is rebuilt from its address and height (or payload),
 // so nothing else in the tag (a script, an event handler, another address) can ride along.
 // A relative address (./code-image#...) means the version the question is set to load, so it becomes that address (a question is shown
 // on the Moodle site, where a relative one would point at Moodle). An http address becomes https: the site only answers https, and a secure page blocks the other.
@@ -284,6 +286,14 @@ function codeImageHtml(line, base) {
   else src = src.replace(/^http:\/\/(?!(?:localhost|127\.0\.0\.1)[:\/])/i, 'https://');
   var h = /\bheight="(\d{1,4})"/i.exec(line);
   return '<iframe src="' + htmlAttr(src) + '" title="Code (image)" width="100%" height="' + (h ? h[1] : '200') + '" style="border:0"></iframe>';
+}
+// The newer form is an element the PycoPad script draws (<div data-code-image="...">, made by the helper at /code-image). It is rebuilt from its payload
+// alone (letters, digits, - _ and &alt=<percent-encoded>), so nothing else in the tag can ride along.
+var CODE_IMAGE_DIV = /^\s*<div\b[^>]*\bdata-code-image="([A-Za-z0-9_\-]+(?:&(?:amp;)?alt=[A-Za-z0-9_\-%.~]*)?)"[^>]*>[^<]*<\/div>\s*$/i;
+function codeImageDivHtml(line) {
+  var m = CODE_IMAGE_DIV.exec(line);
+  if (!m) return null;
+  return '<div data-code-image="' + htmlAttr(m[1].replace('&amp;', '&')) + '">Code, shown as an image by the PycoPad script</div>';
 }
 function mdToHtml(md, base) {
   var lines = String(md).replace(/\r\n?/g, '\n').split('\n');
@@ -302,6 +312,7 @@ function mdToHtml(md, base) {
       continue;
     }
     if (codeImageHtml(line, base)) { endPara(); endList(); out.push(codeImageHtml(line, base)); i++; continue; }
+    if (codeImageDivHtml(line)) { endPara(); endList(); out.push(codeImageDivHtml(line)); i++; continue; }
     if (/^\s*$/.test(line)) { endPara(); endList(); i++; continue; }
     if ((m = /^(#{1,4})\s+(.*)$/.exec(line))) {
       endPara(); endList();
@@ -351,10 +362,18 @@ function pycopadSnippet(settings, q) {
   var options = (q && q.notes ? ' data-notes="true"' : '') + (q && q.saveOutput ? ' data-save-output="true"' : '') + (q && q.useButtons === false ? ' data-use-buttons="false"' : '') + (q && q.lockText ? ' data-lock-text="true"' : '');
   return '<script src="' + htmlAttr(src) + '" data-create-pad data-strategy="' + htmlAttr(settings.strategy) + '"' + options + '><' + '/script>';
 }
+// For the quiz's Description (shown on the Start attempt page): the text a student whose browser cannot load the script sees, and the script that replaces it with
+// a check (docs/START-CHECK.md). The script hides the paragraph and shows a "hello world" code image and a pad that runs it.
+function startPageSnippet(settings) {
+  return '<p data-pycopad-fallback>This test uses a Python code pad. Below this message you should see two boxes: an example of "hello world" code, and a code pad you can use to write and test Python. If you do not see both boxes, please tell an invigilator before you start.</p>\n' +
+    '<script src="' + htmlAttr(padBase(settings) + '/pycopad-mdl-quiz.js') + '" data-start-check><' + '/script>';
+}
 function questionText(q, settings, placeholder) {
   var html = mdToHtml(q.content || '', padBase(settings));
   if (!html && placeholder) html = '<p style="color:#6a737d;font-style:italic">Add Question Text &hellip;</p>';
   if (q.mode === 'pycopad') html += (html ? '\n' : '') + pycopadSnippet(settings, q);
+  // A code image is drawn by the PycoPad script, so a question without a pad still loads it
+  else if (html.indexOf('data-code-image=') >= 0) html += '\n<script src="' + htmlAttr(padBase(settings) + '/pycopad-mdl-quiz.js') + '"><' + '/script>';
   return html;
 }
 function validate(questions) {
@@ -620,7 +639,7 @@ function previewDoc(q, settings, number) {
       ta.rows = lines;
     }
   }
-  function updateSnippet() { $('snippet').textContent = pycopadSnippet(state.settings); }
+  function updateSnippet() { $('snippet').textContent = pycopadSnippet(state.settings); $('start-snippet').textContent = startPageSnippet(state.settings); }
 
   /* --- the one visible question --- */
   function render(focusId) {

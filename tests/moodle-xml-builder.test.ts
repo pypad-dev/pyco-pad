@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 const html = readFileSync(new URL('../public/moodle-xml-builder.html', import.meta.url), 'utf8');
 const block = html.slice(html.indexOf('// BEGIN-PURE'), html.indexOf('// END-PURE'));
 const lib = new Function(
-  `${block}; return { xmlEscape, cdata, mdToHtml, pycopadSnippet, validate, tagList, buildXml, padBase, splitPadSrc, versionChoices };`
+  `${block}; return { xmlEscape, cdata, mdToHtml, pycopadSnippet, startPageSnippet, validate, tagList, buildXml, padBase, splitPadSrc, versionChoices };`
 )() as any;
 
 const settings = { category: 'Week 1', tags: 'python', origin: 'https://pad.example/', strategy: 'default', format: 'monospaced' };
@@ -252,5 +252,47 @@ describe('Lock question text option', () => {
   });
   it('writes the flag onto the script when on', () => {
     expect(lib.buildXml([q({ lockText: true })], settings)).toMatch(/pycopad-mdl-quiz\.js" data-create-pad[^>]*data-lock-text="true"/);
+  });
+});
+
+describe('the code image element in the question text', () => {
+  const div = '<div data-code-image="Zm9yIHg&amp;alt=A%20loop">Code, shown as an image by the PycoPad script</div>';
+
+  it('lets the element through, not as text', () => {
+    const html = lib.mdToHtml('What does this print?\n\n' + div + '\n\nThen explain.');
+    expect(html).toContain(div);
+    expect(html).not.toContain('&lt;div');
+    expect(html).toContain('<p>Then explain.</p>');
+  });
+  it('accepts the payload with a plain & too, and writes it as valid HTML', () => {
+    expect(lib.mdToHtml('<div data-code-image="Zm9yIHg&alt=A%20loop"></div>')).toBe(div);
+  });
+  it('rebuilds the element, so extra attributes, scripts and other text are dropped', () => {
+    expect(lib.mdToHtml('<div data-code-image="abc" onclick="alert(1)" style="x">hello</div>')).toBe('<div data-code-image="abc">Code, shown as an image by the PycoPad script</div>');
+  });
+  it('still escapes any other div, and an element with something else in its payload', () => {
+    for (const raw of ['<div>hi</div>', '<div data-code-image="abc&other=1"></div>', '<div data-code-image="a b"></div>', '<div data-code-image="abc"><b>x</b></div>', 'text <div data-code-image="abc"></div> inside a sentence'])
+      expect(lib.mdToHtml(raw)).toContain('&lt;');
+  });
+  it('makes a question without a pad load the PycoPad script, which draws the image', () => {
+    const xml = lib.buildXml([q({ mode: 'text', content: div })], settings);
+    expect(xml).toContain('<script src="https://pad.example/pycopad-mdl-quiz.js"></script>');
+    expect(xml).not.toContain('data-create-pad');
+  });
+  it('leaves a text question with no code image without a script', () => {
+    expect(lib.buildXml([q({ mode: 'text', content: 'Just text' })], settings)).not.toContain('<script');
+  });
+  it('does not add a second script to a question that has a pad', () => {
+    const xml = lib.buildXml([q({ content: div })], settings);
+    expect(xml.match(/pycopad-mdl-quiz\.js/g)).toHaveLength(1);
+  });
+});
+
+describe('the start page text', () => {
+  it('is the text a student sees if the script cannot load, then the script, from the version chosen', () => {
+    const text = lib.startPageSnippet({ ...settings, version: 'v1.2.0' });
+    expect(text).toMatch(/^<p data-pycopad-fallback>This test uses a Python code pad\./);
+    expect(text).toContain('tell an invigilator before you start.</p>');
+    expect(text).toMatch(/<script src="https:\/\/pad\.example\/v1\.2\.0\/pycopad-mdl-quiz\.js" data-start-check><\/script>$/);
   });
 });

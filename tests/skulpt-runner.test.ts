@@ -77,3 +77,46 @@ describe('SkulptRunner output', () => {
     expect(outputText()).toContain('still loading');
   });
 });
+
+describe('SkulptRunner telling the page how a run ended', () => {
+  // (jsdom has no innerText: make it the text, as a browser does for plain text)
+  beforeEach(() => Object.defineProperty(HTMLElement.prototype, 'innerText', { configurable: true, get() { return this.textContent; }, set(v: string) { this.textContent = v; } }));
+  afterEach(() => { delete (HTMLElement.prototype as any).innerText; });
+  const ends = async (runner: any, code = 'print("hello")') => {
+    const results: any[] = [];
+    runner.onRunEnd = (r: unknown) => results.push(r);
+    runner.runCode(code);
+    await vi.advanceTimersByTimeAsync(300);
+    return results;
+  };
+  it('gives the output as the student saw it, without the timing line, once per run', async () => {
+    const runner = await makeRunner();
+    expect(await ends(runner)).toEqual([{ text: 'hello', error: null }]);
+  });
+  it('gives an error as its own text, apart from what was printed (as PyNote\'s exec does)', async () => {
+    failWith = 'NameError: x';
+    const runner = await makeRunner();
+    const [result] = await ends(runner);
+    expect(result.error).toBe('NameError: x');
+    expect(result.text).toBe('');
+  });
+  it('keeps what was printed before the error', async () => {
+    const runner = await makeRunner();
+    (globalThis as any).Sk.importMainWithBody = () => { (globalThis as any).__out('before\n'); throw 'ValueError: late'; };
+    const [result] = await ends(runner);
+    expect(result).toEqual({ text: 'before', error: 'ValueError: late' });
+  });
+  it('says so as an error when the engine has not loaded', async () => {
+    delete (globalThis as any).Sk;
+    const runner = await makeRunner();
+    const [result] = await ends(runner);
+    expect(result.error).toContain('still loading');
+  });
+  it('says nothing when nobody asked', async () => {
+    const runner = await makeRunner();
+    runner.runCode('print("hello")');
+    await vi.advanceTimersByTimeAsync(300);
+    expect(outputText()).toContain('hello'); // (no callback to call, and no error)
+  });
+});
+

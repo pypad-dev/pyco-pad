@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
-import { decode, encode, imageHeight, readHash, siteFolder } from '../src/code-image/format';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { decode, encode, imageHeight, readHash, readPayload } from '../src/code-image/format';
+import { render } from '../src/code-images';
 import { LINE_HEIGHT, PADDING, THEME, draw, measureWidth, toLines } from '../src/code-image/render';
 import { starterCode } from '../src/code-image/starter';
 
@@ -104,33 +106,58 @@ describe('drawing the code', () => {
 });
 
 describe('the helper the pad opens with', () => {
-  const code = starterCode('https://example.test/v1.1.0');
-  it('points the iframe at the folder the page was served from', () => {
-    expect(code).toContain('SITE = "https://example.test/v1.1.0"');
-    expect(code).toContain("'/code-image#'");
-  });
-  it('carries its own base64, because Skulpt has none, and the same height sum as the page', () => {
+  const code = starterCode();
+  it('carries its own base64, because Skulpt has none', () => {
     expect(code).not.toMatch(/import base64/);
     expect(code).toContain('def base64url(data)');
-    expect(code).toContain('(code.count("\\n") + 1) * 224 + 400) // 10');
   });
-  it('has an example to try and ends by printing the iframe', () => {
+  it('has an example to try and ends by printing the element to paste', () => {
     expect(code).toContain('for val in range(6)');
-    expect(code.trimEnd().endsWith('print(code_image_iframe(CODE, ALT))')).toBe(true);
+    expect(code.trimEnd().endsWith('print(code_image_html(CODE, ALT))')).toBe(true);
+  });
+  // Run in real Python: what it prints must be an element the page reads back to the same code and description.
+  const python = (source: string) => { try { return execFileSync('python3', ['-I', '-c', source], { encoding: 'utf8' }).trim(); } catch { return null; } };
+  const helperOutput = (code_: string, alt: string) => python(starterCode().replace(/print\(code_image_html\(CODE, ALT\)\)\s*$/, '') + `print(code_image_html(${JSON.stringify(code_)}, ${JSON.stringify(alt)}))`);
+  it('makes an element that reads back to the same code and description', () => {
+    const cases: Array<[string, string]> = [['x = 1', ''], ['\nprint("h\u00e9llo \ud83d\ude00")\n\tif x:\n    y\n\n', 'A loop: "quoted" & <odd>'], ['a', 'one']];
+    for (const [source, alt] of cases) {
+      const out = helperOutput(source, alt);
+      if (out === null) return; // no python3 on this computer
+      const match = /^<div data-code-image="([^"]*)">[^<]*<\/div>$/.exec(out);
+      expect(match).not.toBeNull();
+      const attribute = match![1].replace(/&amp;/g, '&'); // what the browser hands the script
+      expect(readPayload(attribute)).toEqual({ ok: true, code: source.replace(/^\n+|\n+$/g, ''), alt });
+    }
   });
 });
 
-describe('the folder the helper writes into the iframe', () => {
-  it('is the folder of the page, without its name, query or #', () => {
-    expect(siteFolder('https://pad.example/v1.1.0/code-image?x=1#abc')).toBe('https://pad.example/v1.1.0');
-    expect(siteFolder('https://pad.example/v1.1.0/code-image.html')).toBe('https://pad.example/v1.1.0');
+describe('drawing the code images of a page', () => {
+  beforeEach(() => {
+    // jsdom has no canvas: a stub that records nothing is enough to see what the page does with it
+    HTMLCanvasElement.prototype.getContext = (() => ({ font: '', measureText: (t: string) => ({ width: t.length * 8 }), scale() {}, fillRect() {}, fillText() {} })) as any;
   });
-  it('is https even if the page was opened over http, since the site answers nothing else', () => {
-    expect(siteFolder('http://pad.example/v1.1.0/code-image')).toBe('https://pad.example/v1.1.0');
+  const page = (html: string) => { document.body.innerHTML = html; render(); return document.body; };
+
+  it('replaces the element with a canvas that has no text, and a description for screen readers', () => {
+    const body = page(`<div data-code-image="${encode('x = 1\ny = 2')}&alt=Two%20lines">fallback</div>`);
+    const canvas = body.querySelector('canvas') as HTMLCanvasElement;
+    expect(canvas.getAttribute('role')).toBe('img');
+    expect(canvas.getAttribute('aria-label')).toBe('Two lines');
+    expect(canvas.style.height).toBe(imageHeight(2) + 'px');
+    expect(body.textContent).toBe('');
   });
-  it('keeps http for a local test site, but not for a host that only starts with localhost', () => {
-    expect(siteFolder('http://localhost:5174/code-image.html')).toBe('http://localhost:5174');
-    expect(siteFolder('http://127.0.0.1:5174/code-image.html')).toBe('http://127.0.0.1:5174');
-    expect(siteFolder('http://localhost.evil.example/v1/code-image')).toBe('https://localhost.evil.example/v1');
+  it('says only that it is code when there is no description', () => {
+    expect(page(`<div data-code-image="${encode('x')}"></div>`).querySelector('canvas')?.getAttribute('aria-label')).toBe('Code, shown as an image');
+  });
+  it('says so when an image cannot be read, and leaves the others', () => {
+    const body = page(`<div id="a" data-code-image="!!!">fallback</div><div id="b" data-code-image="${encode('x')}"></div>`);
+    expect(body.querySelector('#a')?.textContent).toBe('This code image cannot be read.');
+    expect(body.querySelector('#b canvas')).not.toBeNull();
+  });
+  it('draws each only once, however often the page asks', () => {
+    const body = page(`<div data-code-image="${encode('x')}"></div>`);
+    const canvas = body.querySelector('canvas');
+    render();
+    expect(body.querySelector('canvas')).toBe(canvas);
   });
 });

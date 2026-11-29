@@ -9,13 +9,26 @@
 
   // --- CONFIGURATION ---
   // You can easily edit these user-facing strings here. They will be shared across all widgets and plugins.
-  window.PYTHON_IDE_STRINGS = window.PYTHON_IDE_STRINGS || {
+  // A page may define window.PYTHON_IDE_STRINGS first with just the strings it changes: the rest keep these.
+  window.PYTHON_IDE_STRINGS = Object.assign({
     useCodeBtn: 'Use',
     switchToTextEditorBtn: 'Switch to Text Editor',
     switchToIdeBtn: 'Switch to Code Pad',
     dragToResizeTitle: 'Drag to resize editor',
     iframeTitle: 'Python code editor',
-  };
+    // The start-page check (data-start-check) and the setup box (data-preload)
+    checkImageTitle: 'Python code pad: hello world',
+    checkChecking: 'Checking that the code boxes load\u2026',
+    checkReady: 'The Python code pad has loaded and run. Both boxes below are working.',
+    checkNotWorking: 'Not working: {parts} did not load. Tell an invigilator before you start.',
+    checkImagePart: 'the example code box',
+    checkPadPart: 'the code pad',
+    checkJoin: ' and ',
+    setupTitle: 'PycoPad setup check',
+    setupChecking: 'Checking this page\u2019s scripts\u2026',
+    setupReady: 'This page\u2019s scripts are ready.',
+    setupFailed: 'This page could not load: {files}. Tell your teacher.',
+  }, window.PYTHON_IDE_STRINGS);
 
   // Centralized LMS Widget Manager CDN configuration
   const DEFAULT_LMS_WIDGET_MANAGER_URL = `${defaultBase}/lms-widget-manager.iife.js`;
@@ -58,6 +71,87 @@
     document.head.appendChild(script);
   }
 
+  // Code images (<div data-code-image="...">, made by the helper at /code-image): code-images.js, from the same folder, draws each as a picture.
+  // It is loaded only by a page that has one, and draws any that come later when asked again.
+  function renderCodeImages() {
+    if (!document.querySelector('[data-code-image]:not([data-rendered])')) return;
+    if (window.PycoPadCodeImages) { window.PycoPadCodeImages.render(); return; }
+    if (window.__pycopadImagesLoading) return;
+    window.__pycopadImagesLoading = true;
+    const script = document.createElement('script');
+    script.src = `${defaultBase}/code-images.js`;
+    document.head.appendChild(script);
+  }
+
+  // data-preload on this script puts the setup check where the script is: the page that shows the check (docs/SETUP-CHECK.md).
+  // A browser keeps files per page and per frame, so the check does it twice: a frame of the site (setup.html) loads the files the pad
+  // uses, and this page loads the scripts it uses itself. Both must work for the rest of the quiz to come from the cache.
+  const PAGE_FILES = ['pycopad-mdl-quiz.js', 'lms-widget-manager.iife.js', 'lms-toggle-plugin.js', 'moodle-pre-decorator.js', 'code-images.js'];
+  function showSetupCheck(tag) {
+    const box = document.createElement('div');
+    const frame = document.createElement('iframe');
+    frame.setAttribute('title', window.PYTHON_IDE_STRINGS.setupTitle);
+    frame.src = `${defaultBase}/setup`;
+    frame.style.cssText = 'width:100%;height:170px;border:1px solid #888;border-radius:6px';
+    const line = document.createElement('p');
+    line.setAttribute('role', 'status');
+    line.textContent = window.PYTHON_IDE_STRINGS.setupChecking;
+    box.append(frame, line);
+    tag.parentNode.insertBefore(box, tag);
+    Promise.all(PAGE_FILES.map((name) => fetch(`${defaultBase}/${name}`)
+      .then((r) => { if (!r.ok) throw new Error(name); return r.arrayBuffer(); })
+      .then(() => null, () => name)))
+      .then((failed) => {
+        failed = failed.filter(Boolean);
+        line.textContent = failed.length ? window.PYTHON_IDE_STRINGS.setupFailed.replace('{files}', failed.join(', ')) : window.PYTHON_IDE_STRINGS.setupReady;
+      });
+  }
+
+  // data-start-check on this script puts the start-page check where the script is (docs/START-CHECK.md): a "hello world" code image and a pad that runs it.
+  // The page's own text is the fallback: a student whose browser cannot load this script sees only that text, which tells them to find an invigilator.
+  // When the script runs it hides each [data-pycopad-fallback] element and says what it found: the code image drawn, and the pad's output (PYCOPAD_OUTPUT) read back.
+  const CHECK_IMAGE = 'cHJpbnQoImhlbGxvIHdvcmxkIik'; // print("hello world"), as a code image's payload (the pad's #b= form is the same)
+  const CHECK_WAIT_MS = 20000;
+  function showStartCheck(tag) {
+    document.querySelectorAll('[data-pycopad-fallback]').forEach((el) => { el.hidden = true; });
+    const box = document.createElement('div');
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    const image = document.createElement('div');
+    image.setAttribute('data-code-image', CHECK_IMAGE);
+    const frame = document.createElement('iframe');
+    frame.setAttribute('title', window.PYTHON_IDE_STRINGS.checkImageTitle);
+    frame.src = `${defaultBase}/?autorun=true&shareOutput=true#b=${CHECK_IMAGE}`;
+    frame.style.cssText = 'width:100%;height:280px;border:0;border-radius:8px;margin-top:8px';
+    box.append(status, image, frame);
+    tag.parentNode.insertBefore(box, tag);
+    renderCodeImages();
+
+    const state = { padOutput: null };
+    const show = (kind, text) => {
+      status.textContent = text;
+      status.style.cssText = 'font-weight:600;padding:8px 12px;border-radius:6px;border-left:6px solid ' + (kind === 'ready' ? '#1a7f37' : kind === 'problem' ? '#c00' : '#888') + ';background:' + (kind === 'ready' ? '#e6f4ea' : kind === 'problem' ? '#fde8e8' : '#f2f2f2') + ';color:#000';
+    };
+    const imageDrawn = () => !!image.querySelector('canvas');
+    const padWorked = () => state.padOutput !== null && state.padOutput.error === null && state.padOutput.text === 'hello world';
+    const settle = () => {
+      if (imageDrawn() && padWorked()) show('ready', window.PYTHON_IDE_STRINGS.checkReady);
+    };
+    show('checking', window.PYTHON_IDE_STRINGS.checkChecking);
+    window.addEventListener('message', (e) => {
+      if (e.source !== frame.contentWindow || !e.data || e.data.type !== 'PYCOPAD_OUTPUT') return;
+      state.padOutput = e.data.payload || { text: '', error: 'No result' };
+      settle();
+    });
+    const poll = setInterval(settle, 500);
+    setTimeout(() => {
+      clearInterval(poll);
+      if (imageDrawn() && padWorked()) return;
+      const t = window.PYTHON_IDE_STRINGS;
+      const missing = [imageDrawn() ? '' : t.checkImagePart, padWorked() ? '' : t.checkPadPart].filter(Boolean).join(t.checkJoin);
+      show('problem', t.checkNotWorking.replace('{parts}', missing));
+    }, CHECK_WAIT_MS);
+  }
 
   // --- STRATEGIES ---
 
@@ -186,6 +280,15 @@
   // --- MAIN INIT ---
 
   function initEmbeds() {
+    renderCodeImages();
+    if (currentScript && currentScript.hasAttribute('data-start-check') && !currentScript.hasAttribute('data-start-check-shown')) {
+      currentScript.setAttribute('data-start-check-shown', 'true');
+      showStartCheck(currentScript);
+    }
+    if (currentScript && currentScript.hasAttribute('data-preload') && !currentScript.hasAttribute('data-setup-shown')) {
+      currentScript.setAttribute('data-setup-shown', 'true');
+      showSetupCheck(currentScript);
+    }
     // Find traditional div embeds AND single-script embeds AND pyco-pad elements
     const embedTargets = document.querySelectorAll('.python-ide-embed:not([data-initialized]), script[data-create-pad]:not([data-initialized]), pyco-pad:not([data-initialized])');
     if (embedTargets.length === 0) return;

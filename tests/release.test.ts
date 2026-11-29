@@ -54,6 +54,12 @@ describe('site headers', () => {
         expect(text).toContain('/v1.1.0/*\n  Cache-Control: public, max-age=31536000, immutable\n');
         for (const f of ['v1.1', 'v1', 'latest', 'v1.2.0-rc.1']) expect(text).toContain(`/${f}/*\n  Cache-Control: public, max-age=21600\n`);
     });
+    it('lets a question page read any file of a release folder (the setup check fetches them), but not the root', () => {
+        const text = siteHeaders(['v1.1.0', 'latest']);
+        expect(text).toContain('/v1.1.0/*\n  Cache-Control: public, max-age=31536000, immutable\n  Access-Control-Allow-Origin: *\n');
+        expect(text).toContain('/latest/*\n  Cache-Control: public, max-age=21600\n  Access-Control-Allow-Origin: *\n');
+        expect(text.split('\n')).not.toContain('/*');
+    });
     it('gives each folder one rule, none overlapping, and no rule for the root', () => {
         const paths = siteHeaders(['v1.1.0', 'v1.1', 'v1']).split('\n').filter((l) => l.startsWith('/'));
         expect(new Set(paths).size).toBe(paths.length);

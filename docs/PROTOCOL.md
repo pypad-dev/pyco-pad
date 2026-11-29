@@ -1,0 +1,51 @@
+# Messages between a page and the pad
+
+The pad runs in a frame of the page (a Moodle question, a start page, a marker's page) and talks to it with `postMessage`. Every message is `{ type, payload }`, the shape of the quiz protocol's and of PyNote's (`~/pynote/pynote/docs/CONTROL.md`, `PYPAD_CONTROL`), so one host can speak all of them.
+
+Rules, as in PyNote: the pad trusts only the page that frames it, and a page trusts only the frame it made (`event.source`). The pad says nothing to its page unless the page asked, either by being the answer box's host (the first table) or with an option in the pad's address (the second).
+
+## Answer box (the quiz protocol, from lms-widget-manager)
+
+| message | from | meaning |
+|---|---|---|
+| `REQUEST_CONTENT` | pad | the pad has loaded: send the saved answer |
+| `LOAD_CONTENT` `{ content, config }` | page | the saved answer to show, and whether the pad is read-only or not (`runMode`: attempt, edit, grade, review) |
+| `SYNC_CONTENT` `{ content, msgId }` | pad | the answer as typed, to save |
+| `SYNC_ACK` | page | the save worked; until it does the pad stays read-only |
+| `ERROR_LOCKDOWN` | page | the save failed: lock the pad |
+| `INSERT_CONTENT` `{ content }` | page | put this text in the pad (the Use buttons) |
+| `SYNC_HEIGHT` `{ height }` | pad | the height the frame needs |
+
+The answer's text format (code, then notes and output blocks) is in `src/answer-format.ts`.
+
+## Output (an option)
+
+| message | from | when |
+|---|---|---|
+| `PYCOPAD_OUTPUT` `{ text, error }` | pad | after each run, if the address has `shareOutput=true` |
+
+`text` is what the program printed. `error` is the error's text, or `null` if it ran without one. It is the shape of PyNote's `exec` result (`{ text, error, records }`), without `records`: Skulpt has no tables or plots, so there is nothing structured to add. `text` is data the student's code produced, so a page must not trust it for marks.
+
+## Options in the pad's address
+
+| option | meaning |
+|---|---|
+| `sync=true` | the pad is an answer box: it uses the quiz messages above |
+| `rows=N` | the answer box's height in lines |
+| `notes=true`, `saveOutput=true` | the notes view and the saved output (need `sync`) |
+| `autorun=true` | run the code once the pad has loaded |
+| `shareOutput=true` | send `PYCOPAD_OUTPUT` after each run |
+| `#b=<base64>`, `#c=<compressed>` | the code to start with (from a code image, from the Share button) |
+
+## Compared with PyNote
+
+| | the pad (this repository) | PyNote |
+|---|---|---|
+| envelope | `{ type, payload }` | `{ type, payload }` |
+| a page asks the app to do something | not yet | `PYPAD_CONTROL` `{ id, op, args }` and `PYPAD_CONTROL_RESULT` `{ id, ok, value \| error }` |
+| the app tells the page something | `PYCOPAD_OUTPUT` (only if asked) | nothing yet: "no events are sent" (CONTROL.md section 5) |
+| the result of a run | `{ text, error }` | `{ text, error, records }` |
+| options | the address (`?autorun=true`) | the `settings` of the `load` request |
+| names | unprefixed (the quiz protocol), `PYCOPAD_` | unprefixed (the quiz protocol), `PYPAD_` |
+
+Where this is going (docs/IDEAS.md): options out of the address (the same cache problem, SETUP-CHECK.md), and the pad answering `PYPAD_CONTROL` for the operations that make sense for one file of Python (`state`, `run`, `exec`, `stop`, `reset`), refusing the rest with a sentence, so one helper (`pypad-control.js`) drives both.

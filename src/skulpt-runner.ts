@@ -1,4 +1,13 @@
+/** What a run came to, in the shape of PyNote's `exec`: what the program printed, and the error's text, or null if it ran without one. */
+export interface RunResult {
+  text: string;
+  error: string | null;
+}
+
 export class SkulptRunner {
+  /** Called once each time a run ends (the pad uses it to tell the page, when the page asked). */
+  public onRunEnd: ((result: RunResult) => void) | null = null;
+
   private outputDiv: HTMLElement;
   private chkSafeMode: HTMLInputElement;
   
@@ -14,13 +23,21 @@ export class SkulptRunner {
     document.getElementById('btn-clear')?.addEventListener('click', () => this.clearOutput());
   }
 
+  private finish(error: string | null) {
+    this.onRunEnd?.({ text: this.outputText(['output-success', 'output-stale', 'output-error']), error: error && error.trim() });
+  }
+
   public clearOutput() {
     this.outputDiv.innerHTML = "";
   }
 
   /** The program's own text as the student saw it: no timing line, no notice. Empty if nothing has run. */
   public savedOutput(): string {
-    const skip = ['output-success', 'output-stale'];
+    return this.outputText(['output-success', 'output-stale']);
+  }
+
+  /** The output panel's text, without the pieces of these classes. */
+  private outputText(skip: string[]): string {
     return Array.from(this.outputDiv.children)
       .filter((el) => !skip.some((c) => el.classList.contains(c)))
       .map((el) => el.textContent || '')
@@ -72,6 +89,7 @@ export class SkulptRunner {
 
             this.outputDiv.appendChild(s);
             this.outputDiv.scrollTop = this.outputDiv.scrollHeight;
+            this.finish(s.innerText);
 
             throw new Error("Output limit exceeded");
         }
@@ -102,6 +120,7 @@ export class SkulptRunner {
         s.className = 'output-error';
         s.innerText = "\nError: Python engine is still loading. Please try again in a moment.";
         this.outputDiv.appendChild(s);
+        this.finish(s.innerText);
         return;
     }
 
@@ -130,6 +149,7 @@ export class SkulptRunner {
                 s.innerText = `\n>>> Finished successfully in ${ms < 1000 ? Math.max(1, Math.round(ms)) + ' ms' : (ms / 1000).toFixed(2) + ' s'}.`;
                 this.outputDiv.appendChild(s);
                 this.outputDiv.scrollTop = this.outputDiv.scrollHeight;
+                this.finish(null);
             }, (err: any) => {
                 if (this.isExecutionTerminated) return;
                 this.flushBufferToScreen();
@@ -145,6 +165,7 @@ export class SkulptRunner {
 
                 this.outputDiv.appendChild(s);
                 this.outputDiv.scrollTop = this.outputDiv.scrollHeight;
+                this.finish(s.innerText);
             });
     }, SkulptRunner.START_DELAY_MS);
   }
