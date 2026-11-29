@@ -281,6 +281,17 @@ describe('the frame takes the pad\'s theme background', () => {
   });
 });
 
+describe('asking for the worker kernel', () => {
+  const frameSrc = (attributes: string) => { run(attributes); return document.querySelector('iframe[data-lms-widget]')!.getAttribute('src')!; };
+  it('adds kernel=worker to the pad\'s address when the script says data-kernel="worker"', () => {
+    expect(frameSrc('data-strategy=default data-kernel=worker')).toContain('&kernel=worker');
+  });
+  it('says nothing about the kernel otherwise', () => {
+    expect(frameSrc('data-strategy=default')).not.toContain('kernel=');
+    expect(frameSrc('data-strategy=default data-kernel=page')).not.toContain('kernel=');
+  });
+});
+
 describe('the frame\'s height', () => {
   // (the pad's own numbers, src/frame-sizing.ts, are the ones the page uses before the pad has reported)
   const sizing = () => (window as any).PYCOPAD_SIZING;

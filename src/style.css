@@ -647,6 +647,9 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 #layout-icon { display: inline-flex; } /* an svg, so every layout icon is exactly the same height */
 .btn-run { background-color: var(--btn-primary); color: #fff; border-color: transparent; padding: 0 10px; margin-left: 6px; }
 .btn-run:hover { background-color: var(--btn-primary-hover); }
+/* While the code runs (in a worker) the button stops it */
+.btn-run.is-stop { background-color: #b42318; }
+.btn-run.is-stop:hover { background-color: #912018; }
 
 /* Pressed feedback; the hover colour is defined above. */
 .btn-run:active { filter: brightness(0.8); }
@@ -708,6 +711,9 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 
 .output-error { color: #f48771; }
+.output-stopped { color: var(--output-warning); font-style: italic; margin-top: 10px; display: block; }
+.output-input { background: transparent; color: inherit; font: inherit; border: 0; border-bottom: 1px solid var(--border-color); border-radius: 0; padding: 0; min-width: 12ch; outline: none; }
+.output-input:focus-visible { border-bottom-color: var(--text-main); }
 .output-success { color: #4ec9b0; font-style: italic; font-size: 1em; margin-top: 10px; display: block; }
 
 .theme-light .output-error { color: #d13438; }

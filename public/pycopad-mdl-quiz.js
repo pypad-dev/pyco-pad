@@ -242,7 +242,9 @@
       .filter(([, attr]) => embed.getAttribute(attr) === 'true').map(([key]) => `&${key}=true`).join('');
     // data-editor="cm6" asks for the CodeMirror 6 editor (docs/EDITOR.md); without it the pad uses the textarea editor.
     const editorParam = embed.getAttribute('data-editor') === 'cm6' ? '&editor=cm6' : '';
-    iframe.src = `${base}/?sync=true${rowsParam}${optionParams}${editorParam}`;
+    // data-kernel="worker" asks for Python in a worker (docs/KERNEL.md): the Run button becomes Stop while the code runs.
+    const kernelParam = embed.getAttribute('data-kernel') === 'worker' ? '&kernel=worker' : '';
+    iframe.src = `${base}/?sync=true${rowsParam}${optionParams}${editorParam}${kernelParam}`;
 
     container.appendChild(iframe);
 

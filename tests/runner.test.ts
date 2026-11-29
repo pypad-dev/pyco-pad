@@ -11,8 +11,9 @@ const outputText = () => Array.from($('output').children).map((c) => (c as any).
 let failWith: string | null;
 
 async function makeRunner() {
-  const { SkulptRunner } = await import('../src/skulpt-runner');
-  return new SkulptRunner();
+  const { Runner } = await import('../src/runner');
+  const { SkulptPageKernel } = await import('../src/kernel/skulpt-page');
+  return new Runner(new SkulptPageKernel());
 }
 
 beforeEach(() => {
@@ -32,7 +33,7 @@ afterEach(() => {
   delete (globalThis as any).Sk;
 });
 
-describe('SkulptRunner output', () => {
+describe('Runner with the Skulpt page kernel: output', () => {
   it('clears the output at once and leaves it empty briefly before the result appears', async () => {
     const runner = await makeRunner();
     $('output').innerHTML = '<span>old output</span>';
@@ -83,11 +84,12 @@ describe('SkulptRunner output', () => {
     delete (globalThis as any).Sk;
     const runner = await makeRunner();
     runner.runCode('print(1)');
+    await vi.advanceTimersByTimeAsync(10);
     expect(outputText()).toContain('still loading');
   });
 });
 
-describe('SkulptRunner telling the page how a run ended', () => {
+describe('Runner with the Skulpt page kernel: telling the page how a run ended', () => {
   // (jsdom has no innerText: make it the text, as a browser does for plain text)
   beforeEach(() => Object.defineProperty(HTMLElement.prototype, 'innerText', { configurable: true, get() { return this.textContent; }, set(v: string) { this.textContent = v; } }));
   afterEach(() => { delete (HTMLElement.prototype as any).innerText; });

@@ -2,7 +2,9 @@ import './style.css';
 import { Editor } from './editor';
 import { CmEditor } from './cm-editor';
 import type { CodeEditor } from './code-editor';
-import { SkulptRunner } from './skulpt-runner';
+import { Runner } from './runner';
+import { SkulptPageKernel } from './kernel/skulpt-page';
+import { SkulptWorkerKernel } from './kernel/skulpt-worker-kernel';
 import { AnswerPanel } from './answer-panel';
 import { setupEditMenu } from './edit-menu';
 import { setupNoticeClose } from './notice';
@@ -28,7 +30,8 @@ const autorun = urlParams.get('autorun') === 'true';
 const shareOutput = urlParams.get('shareOutput') === 'true' && window.parent !== window;
 
 const editor: CodeEditor = urlParams.get('editor') === 'cm6' ? new CmEditor() : new Editor();
-const runner = new SkulptRunner();
+// kernel=worker runs Python in a worker (docs/KERNEL.md): Run becomes Stop while the code runs, and a program that never ends can be stopped
+const runner = new Runner(urlParams.get('kernel') === 'worker' ? new SkulptWorkerKernel() : new SkulptPageKernel());
 const panel = new AnswerPanel(editor, runner, {
   notes: isSyncEnabled && urlParams.get('notes') === 'true',
   output: isSyncEnabled && urlParams.get('saveOutput') === 'true',
@@ -48,12 +51,21 @@ const settings = setupSettings(editor, (pt) => frameHeight.notify(pt));
 const { remember } = setupSavedVersions(editor, panel, isSyncEnabled, settings.close);
 if (isSyncEnabled) setupHostLink(editor, panel, remember);
 
-// Run
+// Run, and Stop while the code runs (where the engine can be stopped: it runs in a worker)
 const run = () => {
   remember('run');
   panel.beforeRun();
   runner.runCode(editor.getValue());
 };
-document.getElementById('btn-run')?.addEventListener('click', run);
+const runButton = document.getElementById('btn-run') as HTMLButtonElement;
+const runLabel = runButton.innerHTML;
+const runTitle = runButton.title;
+runner.onRunningChange = (running) => {
+  if (!runner.canStop) return;
+  runButton.classList.toggle('is-stop', running);
+  runButton.innerHTML = running ? '\u25A0 Stop' : runLabel;
+  runButton.title = running ? 'Stop the code' : runTitle;
+};
+runButton.addEventListener('click', () => (runner.isRunning && runner.canStop ? runner.stop() : run()));
 if (shareOutput) runner.onRunEnd = (result) => window.parent.postMessage({ type: 'PYCOPAD_OUTPUT', payload: result }, '*');
 if (autorun) run();

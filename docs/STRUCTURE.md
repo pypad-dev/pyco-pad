@@ -7,7 +7,7 @@
 | `code-editor.ts` | The `CodeEditor` interface. `editor.ts` (textarea) and `cm-editor.ts` (CodeMirror 6) implement it; nothing else knows which one is in use. |
 | `edit-tools.ts`, `indent.ts`, `paste.ts`, `shortcuts.ts` | Pure rules on text (indent, comment, auto-indent, paste cleaning, key names). No page needed. |
 | `highlight.ts`, `code-image/` | Syntax colours for the textarea editor and for code images, from the same palette as `style.css`. |
-| `skulpt-runner.ts` | Runs Python. |
+| `runner.ts`, `output-view.ts`, `kernel/` | `Runner` runs the code in an engine (the `Kernel` interface: Skulpt on the page, or in a worker) and shows what happens in the output panel (`OutputView`). See docs/KERNEL.md. |
 | `answer-panel.ts` | The code, output and notes as one answer (what is saved and loaded). |
 | `host-link.ts`, `host-sync.ts`, `status.ts`, `types.ts` | The link to the page that frames the pad: loading and saving the answer, read-only states (docs/PROTOCOL.md). |
 | `saved-versions.ts`, `history.ts`, `history-bar.ts`, `context.ts` | Versions kept in this browser, and the viewer (docs/HISTORY.md). |

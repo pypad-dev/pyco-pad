@@ -73,3 +73,7 @@ The pad fills its frame, so it does not measure its content (measuring a box tha
 - **One floor, 180 px.** The page does not obey a report that is not a finite number or is under it, so a pad in a hidden tab (which measures nothing) never collapses its frame. A manual resize is never below it either. No loader has a floor of its own. There is no ceiling: a question with many rows gets a tall frame.
 - The page finds the frame by `event.source === iframe.contentWindow`, never by a field in the message, and writes the same height twice with no change.
 - `e2e/frame-height.e2e.ts` tests it in Chromium, Firefox and WebKit with a page on another origin: the frame is as tall as asked and stays still for 3 seconds, a short question gets the floor, a tall one a tall frame, the font size moves the frame both ways, and a pad that never loads leaves the frame where the page put it.
+
+## Kernel
+
+`kernel=worker` in the pad's address (and `data-kernel="worker"` on the question's script, which adds it) runs Python in a web worker (docs/KERNEL.md): the Run button becomes Stop while the code runs. Without it, Skulpt runs on the page.
