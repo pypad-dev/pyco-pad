@@ -11,9 +11,12 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "release": "node scripts/release.mjs",
-    "assemble": "node scripts/assemble-site.mjs"
+    "assemble": "node scripts/assemble-site.mjs",
+    "e2e": "playwright test"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.1",
     "jsdom": "^30.1.3",
     "lms-widget-manager": "github:pypad-dev/lms-widget-manager#v1.1.0",
     "lz-string": "1.5.0",

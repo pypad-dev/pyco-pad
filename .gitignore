@@ -8,3 +8,5 @@ releases-checkout/
 public/lms-widget-manager.iife.js
 # Copied from the pinned npm packages by `npm install` (postinstall)
 public/vendor/
+test-results/
+playwright-report/

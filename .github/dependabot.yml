@@ -1,0 +1,18 @@
+# Monthly pull requests for newer dependencies. The tests (unit and in real browsers, .github/workflows/test.yml) run on each, so a breaking update fails there
+# before a release. A release only ever contains the versions pinned in package.json at the time, so nothing reaches students until one is merged and released.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      codemirror:
+        patterns: ["@codemirror/*", "@lezer/*"]
+      playwright:
+        patterns: ["@playwright/*", "@axe-core/*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

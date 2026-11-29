@@ -49,3 +49,7 @@ The site is a Cloudflare Worker with static assets (`wrangler.jsonc`: the Worker
 In the GitHub repository's settings: secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The token needs the "Edit Cloudflare Workers" template, plus permission on the domain's zone (Workers Routes: Edit, and DNS: Edit, so the custom domain can be attached). If the site is not `https://pythoncodepad.com`, also the variable `PYCOPAD_SITE` (and `PYCOPAD_SITE=... npm run release` for the message it prints).
 
 The older site, `https://pyco-pad.pages.dev`, is a separate Pages project that Cloudflare builds from another repository. Leave it as it is: questions written before versions load from it, and it keeps working. The new site also holds the same frozen files at its root.
+
+Before a candidate goes to students, run the browser checks (docs/TESTING-BROWSERS.md): `npm run e2e` here, and the by-hand checklist on the devices that matter.
+
+**Dependencies.** Dependabot (`.github/dependabot.yml`) opens a monthly pull request for newer packages, with the CodeMirror and Lezer ones together. The tests run on it; merge it when they pass, then release as usual. Nothing reaches students until a release is made.

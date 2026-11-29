@@ -45,7 +45,7 @@
   --editor-font-size: 11pt;
 
   /* "python" matches the editor's keyword colour (print); "codepad" is a slightly dimmed Python yellow. */
-  --logo-py: var(--token-keyword);
+  --logo-py: #6aaae0; /* the keyword blue, a step lighter: 4.5:1 on the toolbar */
   --logo-pad: #E3BE3A; /* the Python yellow, dimmed slightly */
 }
 
@@ -55,7 +55,7 @@
   --focus-line: #8fb0cf;
   --bg-panel-focus: #f7fafd;
   --bg-main: #f3f3f3;
-  --bg-toolbar: #e0e0e0;
+  --bg-toolbar: #f3f3f3; /* as light as the bars below it: the logo and the flat buttons read better, and the border under it separates it */
   --bg-panel: #ffffff;
   --bg-header: #f3f3f3;
   --bg-resizer: #cccccc;
@@ -88,7 +88,7 @@
   --selection-bg: #add6ff;
 
   --logo-py: var(--token-keyword);
-  --logo-pad: #b45309; /* Darker amber for contrast on light background */
+  --logo-pad: #a64b08; /* amber, with 5:1 on the light toolbar */
 }
 
 .theme-hc {
@@ -171,14 +171,14 @@ body.is-embedded .container {
 
 /* Main Toolbar */
 .main-toolbar {
-  min-height: 40px;
+  min-height: 32px; /* Run (24px) is then 4px from the top and the bottom, as it is from the right edge; the border below makes 33 */
   flex-wrap: wrap;
-  row-gap: 6px;
+  row-gap: 4px;
   background-color: var(--bg-toolbar);
   border-bottom: 1px solid var(--border-toolbar);
   display: flex;
   align-items: center;
-  padding: 0 15px;
+  padding: 0 4px 0 15px; /* the right is as far as Run is from the top: it sits in the corner */
   justify-content: space-between;
   flex-shrink: 0;
 }
@@ -340,7 +340,7 @@ body.is-embedded .container {
   border-right: 1px solid var(--border-color);
 }
 .container.horizontal-split #output-wrapper .panel-header > span { display: flex; align-items: center; height: 24px; padding: 0 8px; }
-.container.horizontal-split #output-wrapper .panel-controls { flex-direction: column; flex-wrap: nowrap; align-self: stretch; margin-left: 0; }
+.container.horizontal-split #output-wrapper .panel-controls { flex-direction: column; flex-wrap: nowrap; align-self: stretch; margin: 0; }
 .container.horizontal-split #output-wrapper .panel-controls .btn-sm { height: 24px; padding: 0 8px; justify-content: flex-start; }
 .container.dragging #output-wrapper { transition: none; }
 @media (prefers-reduced-motion: reduce) {
@@ -376,7 +376,7 @@ body.is-embedded .container {
   display: flex;
   /* A button's text is 7.5px in from its edge, so the group hangs out by that at both ends: the text then lines up with the title on the left (when the group is on a line
      of its own) and is the header's 15px from the right edge, and the gap between the words is 15px too: the same margin all round. */
-  margin: 0 -7.5px;
+  margin: 0 -11px 0 -7.5px; /* right: Close's box then ends 4px from the edge, level with Run's box above (the header has 15px of padding) */
   flex-wrap: wrap; /* on a line of its own (narrow panel) it starts under the left edge of the title, as space-between puts a lone item at the start */
   gap: 0;
   align-self: stretch;
@@ -637,9 +637,15 @@ button {
 button:hover { background-color: var(--btn-bg-hover); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 
-.toolbar-actions button { white-space: nowrap; flex: none; height: 28px; }
+.toolbar-actions button { white-space: nowrap; flex: none; height: 24px; padding: 0 8px; }
+/* Settings, Layout and Share are flat: no box until hovered, 2px apart. Run keeps its fill, and sits 4px from the top, bottom and right edge of the bar. */
+.toolbar-actions { gap: 2px; }
+.toolbar-actions .btn-layout { background: transparent; border-color: transparent; }
+.toolbar-actions .btn-layout:hover { background-color: var(--btn-bg-hover); }
+.toolbar-actions button:focus-visible { outline: 2px solid var(--focus-line); outline-offset: -2px; }
+.theme-hc .toolbar-actions .btn-layout { border-color: var(--text-main); } /* (high contrast keeps every control's outline) */
 #layout-icon { display: inline-flex; } /* an svg, so every layout icon is exactly the same height */
-.btn-run { background-color: var(--btn-primary); color: #fff; border-color: transparent; padding: 5px 10px; }
+.btn-run { background-color: var(--btn-primary); color: #fff; border-color: transparent; padding: 0 10px; margin-left: 6px; }
 .btn-run:hover { background-color: var(--btn-primary-hover); }
 
 /* Pressed feedback; the hover colour is defined above. */
