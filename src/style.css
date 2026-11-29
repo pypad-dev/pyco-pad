@@ -461,7 +461,8 @@ body.plain-editor #highlighting { display: none; }
 body.plain-editor #editing { color: var(--text-main); background-color: var(--bg-panel); }
 
 /* The edit tools menu, from the hamburger before the logo. The button is a cell as tall as the toolbar, against its left edge (it cancels the
-   toolbar's side padding), so it is not a small button nudged in from the rounded corner; the page's rounded corner clips it. */
+   toolbar's side padding), so it is not a small button nudged in from the rounded corner; the page's rounded corner clips it. It has no border, so
+   only a hover or the open menu shows where it ends: as far as the gutter's line below. */
 .toolbar-left { align-self: stretch; }
 .edit-menu { position: relative; display: flex; align-self: stretch; margin-left: -15px; }
 #btn-edit-menu {
@@ -475,8 +476,7 @@ body.plain-editor #editing { color: var(--text-main); background-color: var(--bg
   font-family: var(--font-code);
   font-size: 1em;
   padding: 0;
-  border: 0;
-  border-right: 1px solid var(--border-toolbar);
+  border: 0; /* no divider: at rest the cell has no visible edge, and the gutter's line below carries the eye down */
   border-radius: 0;
   background: transparent;
   transition: background-color 0.2s ease; /* (not the width: it follows the gutter at once when the font size changes) */
@@ -520,6 +520,62 @@ body.plain-editor #editing { color: var(--text-main); background-color: var(--bg
 #edit-menu-list button:hover:not(:disabled),
 #edit-menu-list button:focus-visible { background-color: var(--btn-bg-hover); }
 #edit-menu-list kbd { font-family: var(--font-code); font-size: 0.85em; opacity: 0.7; }
+
+/* The saved versions bar: one line at the bottom (arrows, the select of times, Close). An earlier version is shown over the code in a panel with a banner
+   (read-only; its text can be selected and copied; the code underneath is untouched). */
+#history-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 3px 8px;
+  font-size: 0.85em;
+  background-color: var(--bg-toolbar);
+  border-top: 1px solid var(--border-toolbar);
+}
+#history-bar[hidden], #history-setting-row[hidden] { display: none; }
+#history-bar button { height: 24px; flex: none; }
+#hist-select { flex: 1 1 auto; min-width: 0; }
+#history-panel {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  z-index: 3;
+  background-color: var(--bg-panel);
+  box-shadow: inset 0 0 0 2px var(--btn-primary);
+}
+#history-panel[hidden], #history-banner[hidden], #history-banner button[hidden] { display: none; } /* (a button's own display would otherwise show it) */
+/* The blue bar across the whole pad, code and output, so everything fits on one line: arrows, which version, Restore, Back */
+#history-banner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 3px 8px;
+  font-size: 0.85em;
+  color: #fff;
+  background-color: var(--btn-primary);
+}
+#hist-label { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; font-weight: 600; }
+#history-banner button { flex: none; height: 22px; color: #fff; background-color: rgba(255, 255, 255, 0.2); border-color: transparent; }
+#history-banner button:hover:not(:disabled) { background-color: rgba(255, 255, 255, 0.35); }
+#history-view {
+  width: 100%; height: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 9px 5px 15px;
+  overflow: auto;
+  font-family: var(--font-code);
+  font-size: 1em;
+  line-height: 1.5;
+  tab-size: 4;
+  white-space: pre;
+  color: var(--text-main);
+  background-color: var(--bg-panel);
+}
+/* The line numbers beside the code are the current code's, so they are hidden while another version is shown */
+body.viewing-history #line-numbers { visibility: hidden; }
 
 /* SYNTAX HIGHLIGHTING COLORS */
 .token-keyword { color: var(--token-keyword); }
@@ -640,10 +696,12 @@ body.theme-hc .output-success { color: #00ff00; }
 }
 
 .modal-content {
+  max-height: 92%; /* a short frame scrolls the panel instead of cutting it off */
+  overflow-y: auto;
   background: var(--bg-main);
   border: 1px solid var(--border-color);
   border-radius: 6px;
-  width: 300px;
+  width: min(420px, calc(100% - 16px)); /* wider than it was, so the rows fit on one line; in a narrow frame it fills it */
   box-shadow: 0 4px 12px rgba(0,0,0,0.5);
   display: flex;
   flex-direction: column;
@@ -652,13 +710,13 @@ body.theme-hc .output-success { color: #00ff00; }
 body.theme-hc .modal-content { border: 2px solid #fff; }
 
 .modal-header {
-  padding: 10px 15px;
+  padding: 5px 12px;
   border-bottom: 1px solid var(--border-color);
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
-.modal-header h3 { margin: 0; font-size: 1em; color: var(--text-main); }
+.modal-header h3 { margin: 0; font-size: 0.95em; color: var(--text-main); }
 .btn-close {
   background: transparent;
   border: none;
@@ -669,38 +727,40 @@ body.theme-hc .modal-content { border: 2px solid #fff; }
 .btn-close:hover { color: #f48771; background: transparent; }
 
 .modal-body {
-  padding: 15px;
+  padding: 8px 12px 10px;
   display: flex;
   flex-direction: column;
-  gap: 15px;
+  gap: 6px;
 }
 
-.setting-group {
+/* Settings: each row is one line where it fits (and wraps in a narrow frame): a label beside its control. */
+.setting-row {
   display: flex;
-  flex-direction: column;
-  gap: 5px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
 }
-
-.setting-group label {
+.setting-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 0.85em;
   color: var(--text-header);
 }
-
-.setting-group select {
-  padding: 6px;
+.setting-inline select {
+  padding: 4px 6px;
   background: var(--bg-panel);
   color: var(--text-main);
   border: 1px solid var(--border-color);
   border-radius: 4px;
   font-size: 1em;
 }
-
-.font-size-controls {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.font-size-controls span {
-  font-size: 1em;
+/* The font size control is small: two narrow buttons and the size between them */
+.setting-inline .btn-sm { padding: 1px 7px; line-height: 1.25; }
+#font-size-display {
   color: var(--text-main);
+  min-width: 2.7em;
+  text-align: center;
 }
+.setting-note { font-size: 0.85em; color: var(--text-header); }
+.setting-row[hidden], #history-open[hidden] { display: none; } /* (a button's own display would otherwise show it) */

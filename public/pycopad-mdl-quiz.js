@@ -460,6 +460,15 @@
     if (!window.__pythonIdeHeightListenerAttached) {
       window.__pythonIdeHeightListenerAttached = true;
       window.addEventListener('message', (e) => {
+        // A pad asks which question it is in (so it can keep that question's saved versions apart): the name of its answer box, such as q123:1_answer,
+        // which holds the attempt and the question. Answered only to the frame that asked, and only for a frame this script made.
+        if (e.data && e.data.type === 'PYCOPAD_CONTEXT_REQUEST') {
+          const frame = Array.from(document.querySelectorAll('iframe[data-lms-widget]')).find((f) => f.contentWindow === e.source);
+          const container = frame && frame.closest('.lms-widget-container');
+          const key = container && container.getAttribute('data-lms-textarea-name');
+          if (key) e.source.postMessage({ type: 'PYCOPAD_CONTEXT', payload: { key } }, '*');
+          return;
+        }
         if (e.data && e.data.type === 'SYNC_HEIGHT') {
           const newHeight = e.data.payload?.height || e.data.height;
           if (newHeight && typeof newHeight === 'number' && newHeight >= 100) {

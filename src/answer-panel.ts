@@ -67,6 +67,11 @@ export class AnswerPanel {
     this.editor.insertContent(text);
   }
 
+  /** The same text, without counting it as sent to the host (getValue does): for a saved version. */
+  snapshot(): string {
+    return this.current();
+  }
+
   /** What is saved: the code, with the notes and output after it when those are switched on. */
   getValue(): string {
     this.last = this.current();

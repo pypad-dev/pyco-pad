@@ -1,5 +1,6 @@
 import type { Tool } from './edit-tools';
 import { SHORTCUTS, platformOf, shortcutLabel, type Platform } from './shortcuts';
+import { showNotice } from './notice';
 
 interface MenuEditor {
   readonly isReadOnly: boolean;
@@ -41,19 +42,10 @@ function makeDialog(overlay: HTMLElement, firstFocus: () => HTMLElement, returnT
 export function setupEditMenu(editor: MenuEditor, platform: Platform = platformOf()) {
   const button = $('btn-edit-menu');
   const list = $('edit-menu-list');
-  const notice = $('edit-notice');
   const items = () => Array.from(list.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
 
   // the shortcut beside each item, as this keyboard has it (Cmd on a Mac, Ctrl elsewhere)
   list.querySelectorAll<HTMLElement>('[data-shortcut]').forEach((kbd) => { kbd.textContent = shortcutLabel(kbd.dataset.shortcut!, platform); });
-
-  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
-  const notify = (text: string) => {
-    notice.textContent = text;
-    notice.hidden = false;
-    clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => { notice.hidden = true; }, 4000);
-  };
 
   // Keyboard shortcuts
   const shortcutsBody = ($('shortcuts-table') as HTMLTableElement).tBodies[0];
@@ -83,12 +75,12 @@ export function setupEditMenu(editor: MenuEditor, platform: Platform = platformO
     if (tool) { editor.applyTool(tool as Tool); return; } // (it puts the focus back in the editor, with the selection)
     if (command) {
       const done = editor.command(command as 'cut' | 'copy' | 'undo' | 'redo' | 'selectAll');
-      if (!done && (command === 'cut' || command === 'copy')) notify(`Your browser did not allow that. Press ${shortcutLabel(command, platform)}.`);
+      if (!done && (command === 'cut' || command === 'copy')) showNotice(`Your browser did not allow that. Press ${shortcutLabel(command, platform)}.`);
       return;
     }
     switch (action) {
       case 'paste':
-        if (!(await editor.pasteFromClipboard())) notify(`Your browser does not let a button paste. Press ${shortcutLabel('paste', platform)}.`);
+        if (!(await editor.pasteFromClipboard())) showNotice(`Your browser does not let a button paste. Press ${shortcutLabel('paste', platform)}.`);
         break;
       case 'settings': $('btn-config').click(); break;
       case 'shortcuts': shortcutsDialog.open(); break;

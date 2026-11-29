@@ -45,7 +45,11 @@ export class Editor {
     this.editing.addEventListener('keydown', (e) => this.handleKeyDown(e));
     this.editing.addEventListener('blur', () => { this.tabLeavesEditor = false; });
     // Clicking the gutter or padding focuses the editor; focus never moves on hover.
-    document.getElementById('custom-editor-container')?.addEventListener('click', () => this.editing.focus());
+    // (A click on an earlier version shown over the code is for selecting its text: it must not move the focus to the code box underneath.)
+    document.getElementById('custom-editor-container')?.addEventListener('click', (e) => {
+      if ((e.target as Element).closest('#history-panel')) return;
+      this.editing.focus();
+    });
     this.editing.addEventListener('paste', (e) => this.handlePaste(e));
 
     // The colour layer is what the student reads, drawn from the textarea's text on each input. Anything that changes the text without an input

@@ -231,3 +231,35 @@ describe('the wording of the checks', () => {
   });
 });
 
+describe('telling a pad which question it is in', () => {
+  const frameOnPage = (name: string | null) => {
+    run('data-strategy=default');
+    const container = document.createElement('div');
+    container.className = 'lms-widget-container';
+    if (name) container.setAttribute('data-lms-textarea-name', name);
+    const frame = document.createElement('iframe');
+    frame.setAttribute('data-lms-widget', 'true');
+    container.appendChild(frame);
+    document.body.appendChild(container);
+    const post = vi.spyOn(frame.contentWindow as Window, 'postMessage');
+    const ask = (source: unknown) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'PYCOPAD_CONTEXT_REQUEST' }, source: source as Window }));
+    return { frame, post, ask };
+  };
+
+  it('answers a pad with the name of its answer box, which holds the attempt and the question', () => {
+    const { frame, post, ask } = frameOnPage('q123:1_answer');
+    ask(frame.contentWindow);
+    expect(post).toHaveBeenCalledWith({ type: 'PYCOPAD_CONTEXT', payload: { key: 'q123:1_answer' } }, '*');
+  });
+  it('says nothing to a window that is not one of its frames', () => {
+    const { post, ask } = frameOnPage('q123:1_answer');
+    ask(window);
+    expect(post).not.toHaveBeenCalled();
+  });
+  it('says nothing when the frame has no answer box name', () => {
+    const { frame, post, ask } = frameOnPage(null);
+    ask(frame.contentWindow);
+    expect(post).not.toHaveBeenCalled();
+  });
+});
+

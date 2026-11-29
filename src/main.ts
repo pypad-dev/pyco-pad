@@ -7,6 +7,9 @@ import { statusView } from './status';
 import { decode } from './code-image/format';
 import { readVersion } from './version';
 import { setupEditMenu } from './edit-menu';
+import { requestContext } from './context';
+import { HistoryStore, type Reason } from './history';
+import { setupHistoryBar } from './history-bar';
 import { FONT_SIZE_KEY, clampFontSize, ptToPx, readSavedFontSize } from './font-size';
 import type { HostMessage } from './types';
 
@@ -48,7 +51,7 @@ const isSafeModeVisible = urlParams.get('safeMode') === 'true';
 const targetRows = parseInt(urlParams.get('rows') || '0', 10);
 // Notes and saved output only mean something when there is an answer to save them with.
 // Two options for a page that frames the pad: autorun runs the code once it has loaded (a check that Python works), and shareOutput tells
-// the page how each run ended, as { type: 'PYCOPAD_OUTPUT', payload: { text, ok } }. A pad says nothing to its page unless asked.
+// the page how each run ended, as { type: 'PYCOPAD_OUTPUT', payload: { text, error } }. A pad says nothing to its page unless asked.
 const autorun = urlParams.get('autorun') === 'true';
 const shareOutput = urlParams.get('shareOutput') === 'true' && window.parent !== window;
 const answerOptions = {
@@ -56,6 +59,51 @@ const answerOptions = {
     output: isSyncEnabled && urlParams.get('saveOutput') === 'true'
 };
 const panel = new AnswerPanel(editor, runner, answerOptions);
+
+// --- SAVED VERSIONS (docs/HISTORY.md) ---
+// Versions of the answer are kept in this browser, under the question's own key, which the page that frames the pad gives (context.ts). They are taken when the answer
+// opens, on each Run, when the page is left, as the student works (every 30 seconds, if it changed) and before a restore or a display repair. Nothing is
+// kept for a pad that has no such page, or when the browser will not keep anything.
+let store: HistoryStore | null = null;
+const waiting: Array<{ text: string; reason: Reason }> = []; // taken before the page said which question this is
+const runButton = document.getElementById('btn-run') as HTMLButtonElement;
+const historyBar = setupHistoryBar({
+    get isReadOnly() { return panel.isReadOnly; },
+    restore(text) {
+        remember('restore'); // (the code from before stays in the list)
+        panel.setValue(text);
+        panel.onChange(); // saves it
+    },
+    onViewing(viewing) {
+        runButton.disabled = viewing; // (Run would run the code underneath, not the version on view)
+        document.body.classList.toggle('viewing-history', viewing);
+    }
+}, () => store);
+
+function remember(reason: Reason) {
+    const text = panel.snapshot();
+    if (!store) {
+        if (waiting.length < 5) waiting.push({ text, reason });
+        return;
+    }
+    if (!text.trim() && store.list().length === 0) return; // nothing to recover yet
+    if (store.record(text, reason)) historyBar.refresh();
+}
+
+if (isSyncEnabled && window.parent !== window) {
+    requestContext(window.parent, (key) => {
+        let candidate: HistoryStore | null = null;
+        try { candidate = new HistoryStore(localStorage, key); } catch { /* storage blocked */ }
+        if (!candidate || !candidate.available()) return;
+        candidate.pruneStale();
+        store = candidate;
+        for (const early of waiting.splice(0)) store.record(early.text, early.reason);
+        (document.getElementById('history-open') as HTMLElement).hidden = false; // the button only shows where there is something to show
+    });
+    setInterval(() => remember('timer'), 30_000);
+    window.addEventListener('pagehide', () => remember('leave'));
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') remember('leave'); });
+}
 
 if (isSyncEnabled) {
     document.body.classList.add('is-sync-enabled');
@@ -73,6 +121,7 @@ if (isSafeModeVisible) {
 
 // UI Setup
 const run = () => {
+    remember('run');
     panel.beforeRun();
     runner.runCode(editor.getValue());
 };
@@ -104,6 +153,7 @@ btnShare?.addEventListener('click', () => {
 // 1. Talk to the host LMS manager. The pad is read-only until the saved answer has loaded and
 // goes read-only again if saves stop being acknowledged (see host-sync.ts).
 if (isSyncEnabled) {
+    let openedRemembered = false;
     const ui = (key: string, fallback: string): string => (window as any).IDE_UI_STRINGS?.[key] || fallback;
     const syncWarning = document.getElementById('sync-warning') as HTMLElement;
 
@@ -111,6 +161,7 @@ if (isSyncEnabled) {
         panel,
         (message) => window.parent.postMessage(message, '*'),
         (state) => {
+            if ((state === 'ready' || state === 'readonly') && !openedRemembered) { openedRemembered = true; remember('load'); }
             const view = statusView(state, ui);
             syncStatus.textContent = view.text;
             syncWarning.textContent = view.warning;
@@ -135,7 +186,7 @@ if (isSyncEnabled) {
 
     document.getElementById('editing')?.addEventListener('input', () => sync.notifyInput());
     panel.onChange = () => sync.notifyInput();
-    editor.onRepaired = () => sync.notifyInput(); // what is shown is what is saved
+    editor.onRepaired = () => { remember('repair'); sync.notifyInput(); }; // what is shown is what is saved
 
     sync.start();
 }
@@ -194,6 +245,13 @@ plainCheckbox.addEventListener('change', () => {
     } catch (e) {
         console.warn('Cannot save plain editor setting to localStorage:', e);
     }
+});
+
+// Saved versions: the Settings button (shown only where versions are kept, above) opens the bar and closes Settings. The bar is not remembered between page loads.
+document.getElementById('history-open')!.addEventListener('click', () => {
+    closeSettings();
+    historyBar.open();
+    (document.getElementById('hist-select') as HTMLElement).focus();
 });
 
 setupEditMenu(editor);

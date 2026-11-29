@@ -177,7 +177,7 @@ describe('a read-only pad', () => {
   it('offers only what does not change the code: Copy, Select all, Settings and the shortcuts', () => {
     editor.isReadOnly = true;
     $('btn-edit-menu').click();
-    expect(items().filter((i) => !i.disabled).map((i) => i.dataset.command ?? i.dataset.action)).toEqual(['copy', 'selectAll', 'settings', 'shortcuts']);
+    expect(items().filter((i) => !i.disabled).map((i) => i.dataset.command ?? i.dataset.action)).toEqual(['settings', 'shortcuts', 'copy', 'selectAll']);
     expect(items().filter((i) => i.disabled).every((i) => !i.hasAttribute('data-readonly-ok'))).toBe(true);
     items().find((i) => i.dataset.tool === 'indent')!.click();
     expect(editor.applyTool).not.toHaveBeenCalled();
@@ -185,6 +185,14 @@ describe('a read-only pad', () => {
   it('puts the focus on the first item that is available', () => {
     editor.isReadOnly = true;
     $('btn-edit-menu').click();
-    expect(document.activeElement).toBe(item('Copy'));
+    expect(document.activeElement).toBe(item('Settings'));
   });
 });
+
+describe('the order of the menu', () => {
+  it('puts what only the pad offers first, then Undo and Redo, then Settings and the shortcuts, and the clipboard last (a short frame scrolls the menu)', () => {
+    const order = items().map((i) => i.dataset.tool ?? i.dataset.command ?? i.dataset.action);
+    expect(order).toEqual(['indent', 'dedent', 'toggleComment', 'undo', 'redo', 'settings', 'shortcuts', 'cut', 'copy', 'paste', 'selectAll']);
+  });
+});
+

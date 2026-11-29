@@ -36,19 +36,20 @@
           </svg>
         </button>
         <div id="edit-menu-list" role="menu" aria-label="Edit tools" hidden>
-          <button type="button" role="menuitem" data-command="undo">Undo <kbd data-shortcut="undo"></kbd></button>
-          <button type="button" role="menuitem" data-command="redo">Redo <kbd data-shortcut="redo"></kbd></button>
-          <button type="button" role="menuitem" data-command="cut">Cut <kbd data-shortcut="cut"></kbd></button>
-          <button type="button" role="menuitem" data-command="copy" data-readonly-ok>Copy <kbd data-shortcut="copy"></kbd></button>
-          <button type="button" role="menuitem" data-action="paste">Paste <kbd data-shortcut="paste"></kbd></button>
-          <button type="button" role="menuitem" data-command="selectAll" data-readonly-ok>Select all <kbd data-shortcut="selectAll"></kbd></button>
-          <hr role="separator">
           <button type="button" role="menuitem" data-tool="indent">Indent <kbd data-shortcut="indent"></kbd></button>
           <button type="button" role="menuitem" data-tool="dedent">De-indent <kbd data-shortcut="dedent"></kbd></button>
           <button type="button" role="menuitem" data-tool="toggleComment">Toggle comment <kbd data-shortcut="toggleComment"></kbd></button>
           <hr role="separator">
+          <button type="button" role="menuitem" data-command="undo">Undo <kbd data-shortcut="undo"></kbd></button>
+          <button type="button" role="menuitem" data-command="redo">Redo <kbd data-shortcut="redo"></kbd></button>
+          <hr role="separator">
           <button type="button" role="menuitem" data-action="settings" data-readonly-ok>Settings&hellip;</button>
           <button type="button" role="menuitem" data-action="shortcuts" data-readonly-ok>Keyboard shortcuts&hellip;</button>
+          <hr role="separator">
+          <button type="button" role="menuitem" data-command="cut">Cut <kbd data-shortcut="cut"></kbd></button>
+          <button type="button" role="menuitem" data-command="copy" data-readonly-ok>Copy <kbd data-shortcut="copy"></kbd></button>
+          <button type="button" role="menuitem" data-action="paste">Paste <kbd data-shortcut="paste"></kbd></button>
+          <button type="button" role="menuitem" data-command="selectAll" data-readonly-ok>Select all <kbd data-shortcut="selectAll"></kbd></button>
         </div>
       </div>
       <a href="./#c=MQ18ZXTwFD2AAgAoE8AuALA9gOyQGEcATAUwAcBDEpALiXIDcyAbHCs2gIzVSwCWrJABkyAdwEBnBEgAUSSdiTYySLGwpIcAMyQBxHDgDmrNfrIBbAXgFIAlLNlSArseNkpGAfilIqeLQ6AgAenio4DBTiZpJSAALGllRCAHQAxjiWCLIUAE44AFZk6RhI1B4MWBgYFFJ0APQNxgLYLtwZWQ0UblisLt1omQC01CQ5yLBT0zMgQA" class="main-title pyco-logo" target="_blank" rel="noopener noreferrer" title="python codepad" aria-label="python codepad">
@@ -87,6 +88,14 @@
 
   <div id="sync-warning" role="alert" hidden></div>
   <div id="edit-notice" role="status" hidden></div>
+  <!-- Saved versions: the blue bar across the whole pad while an earlier version is shown -->
+  <div id="history-banner" hidden>
+    <button type="button" id="hist-banner-older" aria-label="Older version" title="Older version">&#9664;</button>
+    <button type="button" id="hist-banner-newer" aria-label="Newer version" title="Newer version">&#9654;</button>
+    <span id="hist-label" role="status"><span id="hist-label-text"></span> <span id="hist-label-time"></span></span>
+    <button type="button" id="hist-restore" class="btn-sm" title="Put this version back as your code. Your code as it is now is kept in the list.">Restore</button>
+    <button type="button" id="hist-back" class="btn-sm" title="Back to your current code">Back</button>
+  </div>
 
   <!-- Main Container -->
   <div class="container vertical-split" id="main-container">
@@ -99,6 +108,9 @@
           <pre id="highlighting" aria-hidden="true" translate="no"><code id="highlighting-content"></code></pre>
           <textarea id="editing" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" translate="no" placeholder="# write python code here" aria-label="Python code" aria-describedby="editor-help"></textarea>
           <span id="editor-help" class="sr-only">Press Escape, then Tab or Shift+Tab, to move focus out of the editor. Shift+Enter or Ctrl+Enter runs the code.</span>
+          <div id="history-panel" hidden>
+            <pre id="history-view" tabindex="0" aria-label="An earlier version of your code" translate="no"></pre>
+          </div>
         </div>
       </div>
     </div>
@@ -129,6 +141,14 @@
   </div>
 
   <!-- Settings Modal -->
+  <!-- Saved versions (switched on in Settings) -->
+  <div id="history-bar" hidden>
+    <button type="button" id="hist-older" aria-label="Older version" title="Older version">&#9664;</button>
+    <select id="hist-select" aria-label="Saved versions"></select>
+    <button type="button" id="hist-newer" aria-label="Newer version" title="Newer version">&#9654;</button>
+    <button type="button" id="hist-close" class="btn-sm" aria-label="Close saved versions" title="Close saved versions">Close</button>
+  </div>
+
   <div id="settings-modal" class="modal-overlay" style="display: none;">
     <div class="modal-content">
       <div class="modal-header">
@@ -136,29 +156,28 @@
         <button id="btn-close-settings" class="btn-close">&times;</button>
       </div>
       <div class="modal-body">
-        <div class="setting-group">
-          <label>Theme:</label>
-          <select id="theme-select">
-            <option value="dark">Dark (Default)</option>
-            <option value="light">Light</option>
-            <option value="hc">High Contrast</option>
-          </select>
-        </div>
-        <div class="setting-group">
-          <label>Font Size:</label>
-          <div class="font-size-controls">
-            <button id="btn-font-dec" class="btn-sm">-</button>
+        <div class="setting-row">
+          <div class="setting-inline">
+            <label for="theme-select">Theme:</label>
+            <select id="theme-select">
+              <option value="dark">Dark</option>
+              <option value="light">Light</option>
+              <option value="hc">High contrast</option>
+            </select>
+          </div>
+          <div class="setting-inline" role="group" aria-labelledby="font-size-label">
+            <span id="font-size-label">Font size:</span>
+            <button id="btn-font-dec" class="btn-sm" aria-label="Smaller">-</button>
             <span id="font-size-display">11 pt</span>
-            <button id="btn-font-inc" class="btn-sm">+</button>
+            <button id="btn-font-inc" class="btn-sm" aria-label="Larger">+</button>
           </div>
         </div>
-        <div class="setting-group">
-          <label for="plain-editor">Plain editor:</label>
-          <label><input type="checkbox" id="plain-editor"> No syntax colours</label>
+        <div class="setting-row">
+          <label class="setting-inline"><input type="checkbox" id="plain-editor"> Disable syntax highlighting</label>
         </div>
-        <div class="setting-group">
-          <label>Version:</label>
-          <span id="app-version">&hellip;</span>
+        <div class="setting-row setting-note">
+          <span>Version: <span id="app-version">&hellip;</span></span>
+          <button type="button" id="history-open" class="btn-sm" hidden>See saved history</button>
         </div>
       </div>
     </div>

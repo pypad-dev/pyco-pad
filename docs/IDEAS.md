@@ -48,3 +48,9 @@ Moodle reloads the pad's frame whenever a student moves to another page of the q
 
 Release 1.2.0-rc.3 (commit bfaac77, tag `pad-v1.2.0-rc.3`) also had Duplicate line, Move line up and down, Delete line, **Fix special characters** (non-breaking spaces, curly quotes, dashes and the like made plain, with a count), Tidy whitespace and Go to line. They were taken out again to keep the menu small. The problem Fix special characters answered is still open: text pasted from a web guide often carries characters that look like code but are not, and Python then reports only "bad token". If it comes back, the code and its tests are in that commit.
 
+## Saved versions: what is not done (docs/HISTORY.md)
+
+- **A Moodle save on each Run.** Moodle's quiz autosave in the page has a `save_changes` function (mod/quiz/yui/src/autosave); calling it when a Run is taken would put that version in Moodle's own attempt history too, which survives a change of browser. It is an internal function, so it would be tried, with errors swallowed, and tested on each Moodle version used.
+- **A Download button** that saves all the versions as a text file, for a proctor to attach as evidence (may be blocked in a frame or in Safe Exam Browser).
+- **A pad log in the answer** (a comment block of events: paste sizes, display repairs, failed saves, restores), which would ride into Moodle's history.
+

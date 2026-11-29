@@ -537,3 +537,18 @@ describe('Editor toggle comment shortcut', () => {
   });
 });
 
+describe('Editor and an earlier version shown over it', () => {
+  it('takes the focus when the code area is clicked, but not when the click is on the version shown over it (its text is for selecting)', async () => {
+    document.body.innerHTML = FIXTURE.replace('<textarea id="editing"></textarea>', '<textarea id="editing"></textarea><div id="history-panel"><pre id="history-view">old text</pre></div>');
+    const { Editor } = await import('../src/editor');
+    new Editor();
+    const ta = $<HTMLTextAreaElement>('editing');
+    $('custom-editor-container').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(document.activeElement).toBe(ta);
+    ta.blur();
+    expect(document.activeElement).not.toBe(ta);
+    $('history-view').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(document.activeElement).not.toBe(ta);
+  });
+});
+

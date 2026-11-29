@@ -24,7 +24,7 @@ It does not replace the browser's right-click menu: students look there for Cut,
 
 ## Plain editor
 
-Settings has **Plain editor: No syntax colours**. The code is then the textarea's own text, with no coloured layer drawn under a transparent box to keep in step with it. Tab, the edit tools, line numbers, auto-indent and saving work as before. The choice is kept in the browser (`py_ide_plain`), like the theme. Switching it off draws the colours again.
+Settings has a checkbox, **Disable syntax highlighting**. The code is then the textarea's own text, with no coloured layer drawn under a transparent box to keep in step with it. Tab, the edit tools, line numbers, auto-indent and saving work as before. The choice is kept in the browser (`py_ide_plain`), like the theme. Switching it off draws the colours again.
 
 It is the editor with the fewest moving parts, for a student whose display has ever disagreed with their code or for an exam that wants nothing between the student and the text.
 

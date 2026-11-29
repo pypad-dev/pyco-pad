@@ -18,6 +18,15 @@ Rules, as in PyNote: the pad trusts only the page that frames it, and a page tru
 
 The answer's text format (code, then notes and output blocks) is in `src/answer-format.ts`.
 
+## Which question this is (saved versions)
+
+| message | from | meaning |
+|---|---|---|
+| `PYCOPAD_CONTEXT_REQUEST` | pad | which question am I in? Sent when the pad starts (an answer box only), and again after 1, 3 and 6 seconds until it is answered |
+| `PYCOPAD_CONTEXT` `{ key }` | page | the name of the pad's Moodle answer box (such as `q123:1_answer`: attempt and question). The quiz script answers only a frame it made, and only that frame |
+
+The pad keeps the saved versions of that question under the key (docs/HISTORY.md), and listens only to the page that frames it.
+
 ## Output (an option)
 
 | message | from | when |
