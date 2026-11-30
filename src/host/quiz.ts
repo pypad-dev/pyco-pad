@@ -111,13 +111,21 @@ import { collectEmbeds, folderOf, hasEmbeds, makePadFrame, makeResizeHandle, pad
     const box = document.createElement('div');
     const frame = document.createElement('iframe');
     frame.setAttribute('title', strings().setupTitle);
-    frame.src = `${defaultBase}/setup`;
-    frame.style.cssText = 'width:100%;height:170px;border:1px solid #888;border-radius:6px';
+    // data-preload="files worker" chooses which checks run (docs/SETUP-CHECK.md); with no value, all of them
+    const load = (tag.getAttribute('data-preload') || '').trim();
+    frame.src = `${defaultBase}/setup${load ? `?${new URLSearchParams({ load })}` : ''}`;
+    frame.style.cssText = 'width:100%;height:240px;border:1px solid #888;border-radius:6px';
     const line = document.createElement('p');
     line.setAttribute('role', 'status');
     line.textContent = strings().setupChecking;
     box.append(frame, line);
     tag.parentNode!.insertBefore(box, tag);
+    // The setup page tells this page how tall it is (its details open and close); it is not held to the pad's floor, which is for a code box
+    window.addEventListener('message', (e: MessageEvent) => {
+      if (e.source !== frame.contentWindow || !e.data || e.data.type !== MSG.SYNC_HEIGHT) return;
+      const height = e.data.payload && e.data.payload.height;
+      if (typeof height === 'number' && isFinite(height) && height >= 40) frame.style.height = `${height}px`;
+    });
     loadPageFiles().then((failed) => {
       line.textContent = failed.length ? strings().setupFailed.replace('{files}', failed.join(', ')) : strings().setupReady;
     });

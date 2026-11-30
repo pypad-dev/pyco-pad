@@ -16,6 +16,8 @@ export const MSG = {
   PYCOPAD_OUTPUT: 'PYCOPAD_OUTPUT',
   PYCOPAD_CONTEXT_REQUEST: 'PYCOPAD_CONTEXT_REQUEST',
   PYCOPAD_THEME: 'PYCOPAD_THEME',
+  // the setup page to the page that frames it
+  PYCOPAD_SETUP: 'PYCOPAD_SETUP',
 } as const;
 
 export interface IWidgetConfig {
@@ -81,7 +83,14 @@ export interface ThemeMessage {
   payload: { background: string };
 }
 
-export type PadMessage = RequestContentMessage | SyncContentMessage | SyncHeightMessage | OutputMessage | ContextRequestMessage | ThemeMessage;
+/** How the setup page's checks came out, told to the page that holds it when they have all run (docs/SETUP-CHECK.md). */
+export interface SetupPayload {
+  ok: boolean;
+  checks: { id: string; ok: boolean; detail: string }[];
+}
+export interface SetupMessage { type: typeof MSG.PYCOPAD_SETUP; payload: SetupPayload }
+
+export type PadMessage = RequestContentMessage | SyncContentMessage | SyncHeightMessage | OutputMessage | ContextRequestMessage | ThemeMessage | SetupMessage;
 
 /** Sends a message to the page that frames the pad (or to another window, for a test). The only place a pad message is posted, so a message that is not in `PadMessage` does not compile. */
 export function postToPage(message: PadMessage, target: Window = window.parent): void {

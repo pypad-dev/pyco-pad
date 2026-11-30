@@ -9,6 +9,7 @@ export const HOST_SCRIPTS = {
   'moodle-pre-decorator.js': 'src/host/pre-decorator.ts',
   'pycopad.js': 'src/host/pycopad.ts',
   'embed.js': 'src/host/embed.ts',
+  'setup.js': 'src/host/setup.ts',
 };
 
 export async function buildHostScripts({ outDir = 'public', minify = true } = {}) {

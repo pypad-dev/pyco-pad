@@ -34,6 +34,7 @@ The pad keeps the saved versions of that question under the key (docs/HISTORY.md
 | message | from | when |
 |---|---|---|
 | `PYCOPAD_OUTPUT` `{ text, error }` | pad | after each run, if the address has `shareOutput=true` |
+| `PYCOPAD_SETUP` `{ ok, checks: [{ id, ok, detail }] }` | setup page | when its checks have all run, if it is framed (docs/SETUP-CHECK.md); it also sends `SYNC_HEIGHT` for its own frame |
 
 `text` is what the program printed. `error` is the error's text, or `null` if it ran without one. It is the shape of PyNote's `exec` result (`{ text, error, records }`), without `records`: Skulpt has no tables or plots, so there is nothing structured to add. `text` is data the student's code produced, so a page must not trust it for marks.
 

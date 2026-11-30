@@ -17,6 +17,7 @@ const USES: Record<string, string[]> = {
   'toggle-plugin.ts': ['SYNC_HEIGHT', 'LOAD_CONTENT'],
   'pycopad.ts': ['SYNC_HEIGHT', 'LOAD_CONTENT'],
   'pre-decorator.ts': ['INSERT_CONTENT'],
+  'setup.ts': ['PYCOPAD_SETUP', 'PYCOPAD_OUTPUT', 'SYNC_HEIGHT'],
 };
 
 describe('the scripts and the protocol', () => {

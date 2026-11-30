@@ -5,47 +5,57 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PycoPad setup check</title>
 <style>
-  :root { color-scheme: light dark; }
-  body { font: 15px/1.5 system-ui, sans-serif; margin: 0; padding: 12px 16px; }
-  progress { width: 100%; }
-  #result { font-weight: 600; margin: .5em 0 0; }
-  #detail { margin: .25em 0 0; }
+  :root { color-scheme: light dark; --ok: #047857; --bad: #b91c1c; }
+  @media (prefers-color-scheme: dark) { :root { --ok: #34d399; --bad: #f87171; } }
+  /* (no margin on the body: the height reported to the page that holds this one is the body's own box) */
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 0 auto; padding: 1rem; }
+  h1 { font-size: 1.3rem; margin: 0 0 .25rem; }
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .92em; }
+  p { margin: .5rem 0; }
+  table { border-collapse: collapse; width: 100%; margin: .5rem 0; }
+  th, td { text-align: left; padding: .25rem .5rem; border-bottom: 1px solid rgba(128,128,128,.35); vertical-align: top; }
+  th { font-weight: 600; }
+  td.state { white-space: nowrap; }
+  [data-state="done"] .state::before, .tag[data-state="done"]::before { content: "✓ "; color: var(--ok); }
+  [data-state="failed"] .state::before, .tag[data-state="failed"]::before { content: "✗ "; color: var(--bad); }
+  [data-state="working"] .state::before, .tag[data-state="working"]::before { content: "… "; }
+  [data-state="waiting"] .state::before, .tag[data-state="waiting"]::before { content: "· "; }
+  #files [data-state="failed"] { color: var(--bad); }
+  .tag { display: inline-block; border: 1px solid rgba(128,128,128,.6); border-radius: 4px; padding: 0 .35rem; margin: 0 .25rem .25rem 0; }
+  .tag[data-state="failed"] { border-color: var(--bad); }
+  #summary { font-weight: 600; }
+  #problems { margin: .25rem 0 .75rem; padding-left: 1.2rem; color: var(--bad); }
+  #problems:empty { display: none; }
+  details > summary { cursor: pointer; margin: .5rem 0; }
+  .scroll { max-height: 14rem; overflow: auto; }
+  .note { font-size: .9rem; opacity: .85; }
+  #embed { width: 100%; box-sizing: border-box; padding: .35rem; margin-top: .25rem; display: none; }
+  #panel { width: 1px; height: 1px; overflow: hidden; position: absolute; left: -9999px; }
+  #panel iframe { width: 600px; height: 400px; border: 0; }
 </style>
 </head>
 <body>
-<progress id="bar" value="0" max="1" aria-label="Files loaded"></progress>
-<p id="result" role="status">Loading the files the Python pad needs&hellip;</p>
-<p id="detail"></p>
-<script>
-// Loads every file of this version (files.json lists them), then asks the browser whether it kept them.
-// The browser keeps files for the page and frame that asked, so this runs inside the course page, the same way the pad does.
-(async function () {
-  const result = document.getElementById('result'), detail = document.getElementById('detail'), bar = document.getElementById('bar');
-  const say = (text, more) => { result.textContent = text; detail.textContent = more || ''; };
-  if (window.top === window) { say('Open this from your course page.', 'Run on its own, this check says nothing about how the course page will load.'); bar.hidden = true; return; }
-  let files;
-  try {
-    const response = await fetch('files.json');
-    if (!response.ok) throw new Error(response.status);
-    files = (await response.json()).files.map((f) => f.path);
-  } catch (e) { say('No list of files for this version.', 'The check needs version 1.2.0 or later.'); bar.hidden = true; return; }
+  <h1 id="title">PycoPad Setup</h1>
+  <p>Loading files and checking that Python starts in this browser.</p>
+  <p>If any problems show below, you may have issues running the Python code pad on this computer.</p>
+  <p><strong>Checks:</strong> <span id="core"></span></p>
+  <p><button id="start" type="button">Run again</button> <span id="summary" role="status" aria-live="polite"></span></p>
 
-  bar.max = files.length;
-  const failed = [];
-  for (const path of files) {
-    try { const r = await fetch(path); if (!r.ok) throw new Error(path); await r.arrayBuffer(); } catch (e) { failed.push(path); }
-    bar.value += 1;
-  }
-  if (failed.length) { say(`Could not load ${failed.length} of ${files.length} files.`, failed.slice(0, 5).join(', ') + (failed.length > 5 ? ', …' : '') + ' Tell your teacher.'); return; }
+  <ul id="problems"></ul>
 
-  // Ask the browser for each file from its store only: a file it did not keep fails here
-  let kept = 0;
-  try {
-    for (const path of files) { const r = await fetch(path, { cache: 'only-if-cached', mode: 'same-origin' }); if (r.ok) kept += 1; }
-  } catch (e) { say(`Loaded all ${files.length} files.`, 'This browser cannot say whether it kept them.'); return; }
-  if (kept === files.length) say(`Ready: all ${files.length} files are kept on this computer.`, 'The rest of the quiz can use them without asking the website again.');
-  else say(`Loaded all ${files.length} files, but this browser kept only ${kept}.`, 'It may be set to clear its stored files. Tell your teacher.');
-})();
-</script>
+  <details id="technical"><summary>Technical details</summary>
+    <table id="checks"><thead><tr><th>Check</th><th>Result</th><th>Detail</th></tr></thead><tbody></tbody></table>
+
+    <details id="filesBox" open><summary>PycoPad program files <span id="filesCount"></span></summary>
+      <p class="note">The scripts, styles and pages of this version, listed in its <code>files.json</code>. Each is fetched, then asked for again from the browser's own store to check it was kept.</p>
+      <div class="scroll"><table id="files"><thead><tr><th>File</th><th>Result</th></tr></thead><tbody></tbody></table></div>
+    </details>
+  </details>
+
+  <p class="note">To prepare the pad for a test, put this page in your course page: a browser stores files for the site that asked for them, so running this page on its own does not prepare another page.
+    <button id="copy" type="button">Copy iframe HTML</button></p>
+  <textarea id="embed" rows="3" readonly aria-label="iframe HTML"></textarea>
+  <div id="panel"></div>
+  <script src="setup.js"></script>
 </body>
 </html>
