@@ -4,54 +4,49 @@ import { describe, expect, it } from 'vitest';
 import { MSG, SIZING } from '../src/protocol';
 import { DEFAULT_FONT_SIZE_PT } from '../src/font-size';
 
-// The scripts a question page loads (public/*.js) are plain JavaScript and write the message names out; the pad's side is src/protocol.ts. These tests are what keeps the two
-// the same until the scripts import the protocol themselves.
+// The scripts a question page loads are written in TypeScript (src/host/) and import the protocol, so a message that is not in it does not compile. These tests keep the rest honest:
+// nothing writes a message name out by hand, each script uses the messages it is for, and the pad posts to its page only through postToPage.
 const names = Object.values(MSG) as string[];
-const script = (file: string) => readFileSync(join('public', file), 'utf8');
+const source = (dir: string, file: string) => readFileSync(join(dir, file), 'utf8');
+const sourcesIn = (dir: string, skip: (f: string) => boolean = () => false) =>
+  readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts') && !skip(f)).map((f) => [f, source(dir, f)] as const);
 
-/** The message names a script mentions as a `type` (compared, or in a message it sends). */
-const namesIn = (source: string) => [...source.matchAll(/type\s*(?:===|!==|==|!=|:)\s*'([A-Z][A-Z_]+)'/g)].map((m) => m[1]);
-
-// What each script is for, as far as messages go
+// What each script is for, as far as messages go (the keys of MSG)
 const USES: Record<string, string[]> = {
-  'pycopad-mdl-quiz.js': ['PYCOPAD_OUTPUT', 'PYCOPAD_CONTEXT_REQUEST', 'PYCOPAD_CONTEXT', 'PYCOPAD_THEME', 'SYNC_HEIGHT'],
-  'lms-toggle-plugin.js': ['SYNC_HEIGHT', 'LOAD_CONTENT'],
-  'pycopad.js': ['SYNC_HEIGHT', 'LOAD_CONTENT'],
-  'moodle-pre-decorator.js': ['INSERT_CONTENT'],
+  'quiz.ts': ['PYCOPAD_OUTPUT', 'PYCOPAD_CONTEXT_REQUEST', 'PYCOPAD_CONTEXT', 'PYCOPAD_THEME', 'SYNC_HEIGHT'],
+  'toggle-plugin.ts': ['SYNC_HEIGHT', 'LOAD_CONTENT'],
+  'pycopad.ts': ['SYNC_HEIGHT', 'LOAD_CONTENT'],
+  'pre-decorator.ts': ['INSERT_CONTENT'],
 };
 
 describe('the scripts and the protocol', () => {
   for (const [file, expected] of Object.entries(USES)) {
-    it(`${file} uses only messages that the protocol has`, () => {
-      for (const name of new Set(namesIn(script(file)))) expect(names, `${file}: ${name}`).toContain(name);
-    });
-    it(`${file} uses the messages it is for`, () => {
-      const used = new Set(namesIn(script(file)));
-      for (const name of expected) expect(used.has(name), `${file}: ${name}`).toBe(true);
+    it(`${file} uses the messages it is for, by name from the protocol`, () => {
+      const text = source('src/host', file);
+      for (const key of expected) expect(text.includes(`MSG.${key}`), `${file}: ${key}`).toBe(true);
     });
   }
 
-  it('has no message name that nothing uses (in the pad or in a script)', () => {
-    const everything = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts') && !f.endsWith('protocol.ts')).map((f) => readFileSync(join('src', f), 'utf8'));
-    const scripts = Object.keys(USES).map(script);
-    for (const key of Object.keys(MSG)) {
-      const inPad = everything.some((source) => source.includes(`MSG.${key}`));
-      const inScript = scripts.some((source) => source.includes(`'${key}'`));
-      expect(inPad || inScript, key).toBe(true);
+  it('has no script that writes a message name out by hand', () => {
+    for (const [file, text] of sourcesIn('src/host')) {
+      for (const name of names) expect(new RegExp(`['"\`]${name}['"\`]`).test(text), `${file}: '${name}'`).toBe(false);
     }
   });
 
-  it('has each name equal to its key (so the name in a script is the one in the pad)', () => {
+  it('has no message name that nothing uses', () => {
+    const everything = sourcesIn('src', (f) => f.endsWith('protocol.ts')).map(([, text]) => text);
+    for (const key of Object.keys(MSG)) expect(everything.some((text) => text.includes(`MSG.${key}`)), key).toBe(true);
+  });
+
+  it('has each name equal to its key', () => {
     for (const [key, value] of Object.entries(MSG)) expect(value).toBe(key);
   });
 });
 
 describe('where the pad posts', () => {
   it('posts to the page only through postToPage, so a message that is not in the protocol does not compile', () => {
-    const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts') && !f.endsWith('protocol.ts') && !f.startsWith('kernel'));
-    for (const file of files) {
-      const source = readFileSync(join('src', file), 'utf8');
-      expect(/(?:parent|top)\.postMessage\(/.test(source), file).toBe(false);
+    for (const [file, text] of sourcesIn('src', (f) => f.endsWith('protocol.ts') || f.startsWith('kernel') || f.startsWith('host'))) {
+      expect(/(?:parent|top)\.postMessage\(/.test(text), file).toBe(false);
     }
   });
 });

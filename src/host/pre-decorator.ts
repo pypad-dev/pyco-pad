@@ -1,3 +1,6 @@
+import { MSG } from '../protocol';
+
+// The Use button on each code block of a question, and the copy policy (docs/COPY-POLICY.md).
 (function () {
   // Puts the code on the clipboard, trying in turn until one works. Resolves true only if it did.
   //  1. Ask the browser to copy and give it the text when it fires its copy event. The block is selected for the purpose, and the
@@ -5,11 +8,11 @@
   //  2. Copy from a temporary box, which takes the focus for a moment and gives it back.
   //  3. navigator.clipboard, which the browser refuses while the page itself has no focus (the cursor is in the pad's iframe),
   //     and which does not exist on a page that is not https.
-  function copyText(text, pre, returnFocusTo) {
+  function copyText(text: string, pre: HTMLElement, returnFocusTo: Element | null): Promise<boolean> {
     let ok = false;
     const selection = window.getSelection ? window.getSelection() : null;
     const saved = selection && selection.rangeCount ? selection.getRangeAt(0) : null;
-    const onCopy = (e) => {
+    const onCopy = (e: ClipboardEvent) => {
       if (!e.clipboardData) return;
       e.clipboardData.setData('text/plain', text);
       e.preventDefault();
@@ -19,7 +22,7 @@
     try {
       if (selection) selection.selectAllChildren(pre);
       document.execCommand('copy');
-    } catch (err) {
+    } catch {
       ok = false;
     }
     document.removeEventListener('copy', onCopy, true);
@@ -38,15 +41,15 @@
       box.focus({ preventScroll: true });
       box.select();
       ok = document.execCommand('copy');
-    } catch (err) {
+    } catch {
       ok = false;
     }
     box.remove();
-    if (returnFocusTo && returnFocusTo.focus) returnFocusTo.focus();
+    if (returnFocusTo && (returnFocusTo as HTMLElement).focus) (returnFocusTo as HTMLElement).focus();
     if (ok) return Promise.resolve(true);
 
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      return navigator.clipboard.writeText(text).then(() => true, err => {
+      return navigator.clipboard.writeText(text).then(() => true, (err: unknown) => {
         console.error('[Moodle Decorator] Clipboard failed:', err);
         return false;
       });
@@ -54,15 +57,15 @@
     return Promise.resolve(false);
   }
 
-  function decoratePreTagsInBlock(questionBlock) {
+  function decoratePreTagsInBlock(questionBlock: ParentNode & Element | Document) {
     // A question can switch the buttons off: data-use-buttons="false" on its script
     if (questionBlock.querySelector('[data-use-buttons="false"]')) return;
     // Automatically close any <details> tags that might have been saved in an open state by TinyMCE
-    questionBlock.querySelectorAll('details').forEach(details => details.removeAttribute('open'));
+    questionBlock.querySelectorAll('details').forEach((details) => details.removeAttribute('open'));
 
-    const preTags = questionBlock.querySelectorAll('pre:not(#notice pre):not(.debugging pre):not(.no-use):not([data-no-use])');
+    const preTags = questionBlock.querySelectorAll<HTMLElement>('pre:not(#notice pre):not(.debugging pre):not(.no-use):not([data-no-use])');
 
-    preTags.forEach(pre => {
+    preTags.forEach((pre) => {
       if (pre.hasAttribute('data-decorated')) return;
       pre.setAttribute('data-decorated', 'true');
 
@@ -79,7 +82,7 @@
       pre.style.marginTop = '0';
       pre.style.marginBottom = '0';
 
-      pre.parentNode.insertBefore(wrapper, pre);
+      pre.parentNode!.insertBefore(wrapper, pre);
       wrapper.appendChild(pre);
 
       // Create a button wrapper
@@ -101,7 +104,7 @@
 
       btn.addEventListener('click', () => {
         const text = pre.innerText + '\n';
-        const activeEl = document.activeElement;
+        const activeEl = document.activeElement as HTMLElement | null;
 
         // 1. Put it on the clipboard (the cursor's place is given back afterwards)
         const copied = copyText(text, pre, activeEl);
@@ -109,19 +112,20 @@
         // 2. Attempt live insertion scoped to this question block
         if (activeEl && activeEl.tagName === 'IFRAME' && questionBlock.contains(activeEl)) {
           console.log('[Moodle Decorator] Sending code to active iframe in this question block');
-          activeEl.contentWindow.postMessage({ type: 'INSERT_CONTENT', payload: { content: text } }, '*');
+          (activeEl as HTMLIFrameElement).contentWindow!.postMessage({ type: MSG.INSERT_CONTENT, payload: { content: text } }, '*');
         } else if (activeEl && (activeEl.isContentEditable || ['TEXTAREA', 'INPUT'].includes(activeEl.tagName)) && questionBlock.contains(activeEl)) {
           console.log('[Moodle Decorator] Inserting code into active element in this question block');
-          if (activeEl.setRangeText) {
-            activeEl.setRangeText(text, activeEl.selectionStart, activeEl.selectionEnd, 'end');
+          const field = activeEl as HTMLTextAreaElement;
+          if (field.setRangeText) {
+            field.setRangeText(text, field.selectionStart, field.selectionEnd, 'end');
           } else if (document.execCommand) {
             document.execCommand('insertText', false, text);
           } else {
-            activeEl.value += text;
+            field.value += text;
           }
         }
         // Visual feedback: only "Copied!" if it really is on the clipboard
-        copied.then(ok => {
+        copied.then((ok) => {
           btn.textContent = ok ? 'Copied!' : 'Not copied';
           btn.style.background = ok ? '#4ec9b0' : '#c0392b';
           setTimeout(() => {
@@ -141,17 +145,17 @@
   //   data-use-buttons="false"  no Use button on the code blocks (they are on by default)
   //   data-lock-text="true"     the question text cannot be selected, copied, cut, dragged or opened with the right-click menu
   // This is a courtesy to the student, not security: scripts can be switched off, and a screenshot still works. For an exam, SEB enforces more.
-  function lockTextInBlock(questionBlock) {
+  function lockTextInBlock(questionBlock: ParentNode) {
     if (!questionBlock.querySelector('[data-lock-text="true"]')) return;
-    const text = questionBlock.querySelector('.qtext'); // the text only, never the answer box or the pad
+    const text = questionBlock.querySelector<HTMLElement>('.qtext'); // the text only, never the answer box or the pad
     if (!text || text.hasAttribute('data-locked')) return;
     text.setAttribute('data-locked', 'true');
     text.style.userSelect = 'none';
     text.style.webkitUserSelect = 'none';
-    ['copy', 'cut', 'contextmenu', 'dragstart', 'selectstart'].forEach(type => text.addEventListener(type, e => e.preventDefault()));
+    ['copy', 'cut', 'contextmenu', 'dragstart', 'selectstart'].forEach((type) => text.addEventListener(type, (e) => e.preventDefault()));
   }
 
-  function applyPolicy(questionBlock) {
+  function applyPolicy(questionBlock: ParentNode & Element | Document) {
     decoratePreTagsInBlock(questionBlock);
     lockTextInBlock(questionBlock);
   }
@@ -168,7 +172,7 @@
     // 2. If question blocks exist on the page, decorate each question block containing a widget
     const questionBlocks = document.querySelectorAll('.que, .moodle-question');
     if (questionBlocks.length > 0) {
-      questionBlocks.forEach(block => {
+      questionBlocks.forEach((block) => {
         if (block.querySelector('.python-ide-embed, iframe[data-lms-widget], iframe')) {
           applyPolicy(block);
         }

@@ -1,6 +1,6 @@
 # Messages between a page and the pad
 
-> **The source of truth is `src/protocol.ts`:** every message name, its payload type, and the numbers both sides share (`SIZING`). The pad posts to the page only through `postToPage`, so a message that is not defined there does not compile. The scripts in `public/` are still plain JavaScript and write the names out; `tests/protocol.test.ts` checks that every name they use is in the protocol and that each script uses the messages it is for, and `tests/quiz-script.test.ts` checks its sizing numbers against `SIZING`.
+> **The source of truth is `src/protocol.ts`:** every message name, its payload type, and the numbers both sides share (`SIZING`). The pad posts to the page only through `postToPage`, so a message that is not defined there does not compile. The scripts a question page loads (`src/host/`, built into `public/`) import it too, so a message name or a number is written down once; `tests/protocol.test.ts` checks that no script writes a name out by hand and that each uses the messages it is for.
 
 The pad runs in a frame of the page (a Moodle question, a start page, a marker's page) and talks to it with `postMessage`. Every message is `{ type, payload }`, the shape of the quiz protocol's and of PyNote's (`~/pynote/pynote/docs/CONTROL.md`, `PYPAD_CONTROL`), so one host can speak all of them.
 

@@ -15,12 +15,12 @@ describe('accessible names', () => {
   });
 
   it('every iframe the embed scripts create gets a title', () => {
-    for (const file of ['pycopad-mdl-quiz.js', 'pycopad.js', 'lms-toggle-plugin.js']) {
-      const src = read('../public/' + file);
-      const at = src.indexOf("createElement('iframe')");
-      expect(at, file).toBeGreaterThan(-1);
-      expect(src.slice(at, at + 220), file).toContain("setAttribute('title'");
+    for (const file of ['shared.ts', 'quiz.ts', 'pycopad.ts', 'toggle-plugin.ts']) {
+      const src = read('../src/host/' + file);
+      const found = [...src.matchAll(/createElement\('iframe'\)/g)];
+      for (const match of found) expect(src.slice(match.index, match.index! + 260), file).toContain("setAttribute('title'");
     }
+    expect(read('../src/host/shared.ts')).toContain("createElement('iframe')"); // (the frame every pad gets is made in one place)
   });
 
   it('the code and notes boxes are left alone by the browser: no form restore, autocorrect, smart quotes or page translation', () => {

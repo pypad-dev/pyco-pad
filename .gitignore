@@ -10,3 +10,9 @@ public/lms-widget-manager.iife.js
 public/vendor/
 test-results/
 playwright-report/
+# Built from src/host/ by scripts/build-host-scripts.mjs (the scripts a question page loads)
+public/pycopad-mdl-quiz.js
+public/lms-toggle-plugin.js
+public/moodle-pre-decorator.js
+public/pycopad.js
+public/embed.js

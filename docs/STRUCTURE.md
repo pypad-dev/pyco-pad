@@ -17,3 +17,7 @@
 | `edit-menu.ts`, `notice.ts`, `layout.ts` | The hamburger menu, the message line, the panel layout. |
 
 **What still ties parts together:** the elements in `index.html`, found by id (each part names the ones it uses), the state classes on `body` (`uses-cm6`, `plain-editor`, `viewing-history`, `is-embedded`, the themes) that `style.css` reads, and the message names in docs/PROTOCOL.md, which the scripts in `public/` write out separately.
+
+## The scripts a question page loads
+
+`src/host/` is TypeScript that is built into classic single-file scripts in `public/` (`scripts/build-host-scripts.mjs`; the files are generated and not committed): `quiz.ts` becomes `pycopad-mdl-quiz.js`, the one script a question loads; `toggle-plugin.ts` becomes `lms-toggle-plugin.js`; `pre-decorator.ts` the Use buttons and copy policy; `pycopad.ts` the plain embed; `embed.ts` the old name of the quiz script. They are not modules and have no imports at run time (the shared code and the protocol are inside each file), so a page on any site loads them with `<script src>`. `shared.ts` holds what they have in common (where a script came from, how a pad's frame looks and is addressed, the embeds on the page, the frame-height numbers) and `globals.d.ts` the globals they share. `npm install`, `npm run dev`, `npm test` and `npm run build` make the files; `npm run build:host` makes them again after a change.

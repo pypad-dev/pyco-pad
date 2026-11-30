@@ -21,7 +21,9 @@ It runs on every push (`.github/workflows/test.yml`, job `browsers`; a failure u
 
 **What it cannot tell you:** WebKit is close to Safari but not the same (iOS keyboards, touch selection, the iPad's behaviour); it does not run Safe Exam Browser or a screen reader; the phone projects are emulation (screen size, touch, user agent), not a phone.
 
-**Not yet covered (add as the need comes):** the pad inside a Moodle-style frame (saving into the answer box, saved versions, restore); the history viewer; paste with odd characters; the pad's `PYCOPAD_THEME` message reaching the frame.
+**A frame on a page of its own** (`e2e/frame-height.e2e.ts`) covers the height. **A real Moodle** is `docs/TESTING-MOODLE.md` (`npm run test:moodle`, by hand).
+
+**Not yet covered (add as the need comes):** the history viewer; paste with odd characters.
 
 ## 2. Real browsers and devices: BrowserStack or LambdaTest
 

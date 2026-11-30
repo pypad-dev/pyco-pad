@@ -1,6 +1,5 @@
-// The messages between the pad and the page that frames it, and the numbers both sides agree on (docs/PROTOCOL.md). Every message is { type, payload }. The pad uses this file;
-// the scripts a question page loads (public/*.js) are plain JavaScript for now and write the names out: tests/protocol.test.ts checks that every name they use is here, and that the
-// numbers in `PYCOPAD_SIZING` there are these. (When they are written in TypeScript they will import this file.)
+// The messages between the pad and the page that frames it, and the numbers both sides agree on (docs/PROTOCOL.md). Every message is { type, payload }. The pad and the scripts a
+// question page loads (src/host/, built into public/) both import this file, so a message or a number is written down once; tests/protocol.test.ts keeps it that way.
 
 /** The name of every message. */
 export const MSG = {
