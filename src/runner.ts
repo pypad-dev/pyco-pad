@@ -62,7 +62,7 @@ export class Runner {
       const message = this.lineCount > 100
         ? '[Safe Mode Error]: Code terminated. Generated output exceeded 100 lines.'
         : '[Safe Mode Error]: Code terminated. Output exceeded memory limits (50,000 characters).';
-      this.show('error', '\n>>> Error\n' + message);
+      this.show('error', '>>> Error\n' + message);
       this.finish(message);
       this.setRunning(false);
       this.kernel.stop();
@@ -96,7 +96,7 @@ export class Runner {
       await this.kernel.start();
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
-      this.show('error', '\n>>> Error\n' + message);
+      this.show('error', '>>> Error\n' + message);
       this.finish(message);
       this.setRunning(false);
       return;
@@ -115,19 +115,19 @@ export class Runner {
       this.endStopped();
     } else if (end.error === null) {
       const ms = performance.now() - startedAt;
-      this.show('success', `\n>>> Finished in ${ms < 1000 ? Math.max(1, Math.round(ms)) + ' ms' : (ms / 1000).toFixed(2) + ' s'}`);
+      this.show('success', `>>> Finished in ${ms < 1000 ? Math.max(1, Math.round(ms)) + ' ms' : (ms / 1000).toFixed(2) + ' s'}`);
       this.finish(null);
     } else {
       // The mirror of "Finished": a marker line, then the error itself (the marker is not part of the error that is reported)
       const message = end.timedOut ? '[Safe Mode Error]: Time limit exceeded. Execution timed out after 1.0 second.' : end.error;
-      this.show('error', '\n>>> Error\n' + message);
+      this.show('error', '>>> Error\n' + message);
       this.finish(message);
     }
     this.setRunning(false);
   }
 
   private endStopped() {
-    this.show('stopped', '\n>>> Stopped');
+    this.show('stopped', '>>> Stopped');
     this.finish('Stopped.');
   }
 }

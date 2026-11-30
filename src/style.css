@@ -710,11 +710,11 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   background-color: var(--bg-panel);
 }
 
-.output-error { color: #f48771; }
-.output-stopped { color: var(--output-warning); font-style: italic; margin-top: 10px; display: block; }
+.output-error { color: #f48771; display: block; margin-top: 4px; }
+.output-stopped { color: var(--output-warning); font-style: italic; margin-top: 4px; display: block; }
 .output-input { background: transparent; color: inherit; font: inherit; border: 0; border-bottom: 1px solid var(--border-color); border-radius: 0; padding: 0; min-width: 12ch; outline: none; }
 .output-input:focus-visible { border-bottom-color: var(--text-main); }
-.output-success { color: #4ec9b0; font-style: italic; font-size: 1em; margin-top: 10px; display: block; }
+.output-success { color: #4ec9b0; font-style: italic; font-size: 1em; margin-top: 4px; display: block; }
 
 .theme-light .output-error { color: #d13438; }
 .theme-light .output-success { color: #107c41; }

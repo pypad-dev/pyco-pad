@@ -41,7 +41,7 @@ describe('the Runner and an engine', () => {
     const runner = new Runner(kernel);
     runner.runCode('x');
     await settle();
-    expect(text()).toMatch(/^hello\n\n>>> Finished in \d+ ms$/);
+    expect(text()).toMatch(/^hello\n>>> Finished in \d+ ms$/);
   });
   it('says the engine could not start, as an error', async () => {
     const kernel = new FakeKernel();
@@ -133,7 +133,7 @@ describe('Run and Stop', () => {
     runner.stop();
     await settle();
     expect(kernel.stops).toBe(1);
-    expect(text()).toMatch(/partial\n\n>>> Stopped$/);
+    expect(text()).toMatch(/partial\n>>> Stopped$/);
     expect(text()).not.toContain('Error');
     expect(ends).toEqual([{ text: 'partial', error: 'Stopped.' }]);
     expect(runner.isRunning).toBe(false);
@@ -218,13 +218,19 @@ describe('the output panel', () => {
     vi.advanceTimersByTime(60);
     expect(text()).toBe('ab\n');
   });
+  it('puts a marker on a line of its own in the text, when what was printed did not end with a newline', () => {
+    const view = new OutputView(document.getElementById('output')!);
+    view.write('no newline');
+    view.marker('error', '>>> Error\nboom');
+    expect(view.savedOutput()).toBe('no newline\n>>> Error\nboom');
+  });
   it('leaves the end markers and notices out of the saved output, and keeps an error', () => {
     const view = new OutputView(document.getElementById('output')!);
     view.write('printed\n');
-    view.marker('error', '\n>>> Error\nNameError: x');
-    view.marker('stopped', '\n>>> Stopped');
-    view.marker('success', '\n>>> Finished in 1 ms');
-    expect(view.savedOutput()).toBe('printed\n\n>>> Error\nNameError: x');
+    view.marker('error', '>>> Error\nNameError: x');
+    view.marker('stopped', '>>> Stopped');
+    view.marker('success', '>>> Finished in 1 ms');
+    expect(view.savedOutput()).toBe('printed\n>>> Error\nNameError: x');
     expect(view.printedText()).toBe('printed');
   });
 });

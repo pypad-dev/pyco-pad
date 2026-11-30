@@ -73,7 +73,9 @@ for (const [name, attributes] of [['toggle strategy (the default)', ''], ['plain
     test('1. the attempt page has the pad in a frame from the dev server, tall enough and staying still', async () => {
       await openAttempt(page);
       const frame = page.locator('iframe[data-lms-widget]').first();
-      await expect(frame).toHaveAttribute('src', /^http:\/\/localhost:5199\/\?sync=true/, { timeout: 30_000 });
+      // (the pad comes from the folder the quiz script came from)
+      const folder = SCRIPT.slice(0, SCRIPT.lastIndexOf('/') + 1);
+      await expect(frame).toHaveAttribute('src', new RegExp('^' + folder.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '\\?sync=true'), { timeout: 30_000 });
       await showPad(page);
       await expect(pad().locator('#btn-run')).toBeVisible({ timeout: 30_000 });
       const seen = new Set<number>();

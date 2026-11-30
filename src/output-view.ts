@@ -34,7 +34,7 @@ export class OutputView {
     this.scrollToEnd();
   }
 
-  /** A line that marks how the run ended, after what it printed. */
+  /** A line that marks how the run ended, after what it printed. It is a block of its own (style.css), so it starts a new line without the text beginning with a newline. */
   marker(kind: 'success' | 'error' | 'stopped', text: string) {
     this.flush();
     const span = document.createElement('span');
@@ -83,11 +83,14 @@ export class OutputView {
 
   /** The output panel's text, without the lines of these classes. */
   text(skip: string[]): string {
-    return Array.from(this.el.children)
-      .filter((el) => !skip.some((c) => el.classList.contains(c)))
-      .map((el) => el.textContent || '')
-      .join('')
-      .trim();
+    let out = '';
+    for (const el of Array.from(this.el.children)) {
+      if (skip.some((c) => el.classList.contains(c))) continue;
+      // a marker is a line of its own: after text that did not end with a newline, as text, it needs one
+      if (MARKERS.some((c) => el.classList.contains(c)) && out && !out.endsWith('\n')) out += '\n';
+      out += el.textContent || '';
+    }
+    return out.trim();
   }
 
   /** The program's own text as the student saw it: no marker line, no notice. Empty if nothing has run. */
