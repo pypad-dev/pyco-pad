@@ -1,5 +1,7 @@
 // The theme (dark, light or high contrast: the Settings select), kept in this browser. The class goes on the page as well as the body, so the corners and edges outside
 // the body take the theme's background too; the page that frames the pad is told that background (docs/PROTOCOL.md) so the frame behind the rounded corners matches.
+import { MSG, postToPage } from './protocol';
+
 export const THEME_KEY = 'py_ide_theme';
 
 function applyTheme(select: HTMLSelectElement, theme: string) {
@@ -11,7 +13,7 @@ function applyTheme(select: HTMLSelectElement, theme: string) {
   select.value = theme;
   if (window.parent !== window) {
     const background = getComputedStyle(document.body).backgroundColor;
-    window.parent.postMessage({ type: 'PYCOPAD_THEME', payload: { background } }, '*');
+    postToPage({ type: MSG.PYCOPAD_THEME, payload: { background } });
   }
 }
 

@@ -13,6 +13,7 @@ import { setupSavedVersions } from './saved-versions';
 import { setupHostLink } from './host-link';
 import { setupSettings } from './settings';
 import { setupFrameHeight } from './frame-height';
+import { MSG, postToPage } from './protocol';
 
 // The pad's starting point: it reads the address, makes the editor, the Python runner and the answer panel, and hands them to the parts that each do one job
 // (settings.ts, saved-versions.ts, host-link.ts, share-link.ts, frame-height.ts, edit-menu.ts). Nothing else is decided here.
@@ -67,5 +68,5 @@ runner.onRunningChange = (running) => {
   runButton.title = running ? 'Stop the code' : runTitle;
 };
 runButton.addEventListener('click', () => (runner.isRunning && runner.canStop ? runner.stop() : run()));
-if (shareOutput) runner.onRunEnd = (result) => window.parent.postMessage({ type: 'PYCOPAD_OUTPUT', payload: result }, '*');
+if (shareOutput) runner.onRunEnd = (result) => postToPage({ type: MSG.PYCOPAD_OUTPUT, payload: result });
 if (autorun) run();

@@ -314,11 +314,13 @@ describe('the frame\'s height', () => {
     run('data-strategy=default');
     for (let rows = 0; rows < 80; rows++) expect(sizing().initialHeight(rows), `${rows} rows`).toBe(desiredHeight(rows, 11));
   });
-  it('has the same floor, fallback and chrome as the pad', async () => {
-    const { LEAST_HEIGHT, DEFAULT_HEIGHT } = await import('../src/frame-sizing');
+  it('has the same floor and fallback as the protocol, and the same formula for the rest', async () => {
+    const { SIZING } = await import('../src/protocol');
     run('data-strategy=default');
-    expect(sizing().least).toBe(LEAST_HEIGHT);
-    expect(sizing().fallback).toBe(DEFAULT_HEIGHT);
+    expect(sizing().least).toBe(SIZING.least);
+    expect(sizing().fallback).toBe(SIZING.fallback);
+    // (the formula's chrome, line ratio and font size are inside initialHeight: it gives what the protocol's numbers give)
+    for (const rows of [10, 25, 50]) expect(sizing().initialHeight(rows)).toBe(Math.round(SIZING.chrome + rows * (SIZING.fontPt * 4 / 3) * SIZING.lineRatio));
   });
   it('accepts only a finite number that is not under the floor', () => {
     run('data-strategy=default');

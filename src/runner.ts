@@ -1,11 +1,9 @@
 import type { Kernel } from './kernel/types';
 import { OutputView } from './output-view';
+import type { OutputPayload } from './protocol';
 
-/** What a run came to, in the shape of PyNote's `exec`: what the program printed, and the error's text, or null if it ran without one. */
-export interface RunResult {
-  text: string;
-  error: string | null;
-}
+/** What a run came to, in the shape of PyNote's `exec`: what the program printed, and the error's text, or null if it ran without one (the PYCOPAD_OUTPUT payload). */
+export type RunResult = OutputPayload;
 
 // Runs the code in the engine (a Kernel) and shows what happens in the output panel (OutputView): the output as it comes, a line that marks how the run ended, a line to type into when
 // the code asks for input, and the Safe Mode limits. It is the one place that knows both; the engine does not know the page, and the panel does not know Python.

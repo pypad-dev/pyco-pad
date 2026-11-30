@@ -3,7 +3,7 @@ import type { AnswerPanel } from './answer-panel';
 import { HostSync } from './host-sync';
 import { statusView } from './status';
 import type { Reason } from './history';
-import type { HostMessage } from './types';
+import { postToPage, type HostMessage } from './protocol';
 
 // The link to the page that frames the pad, when it has an answer box (docs/PROTOCOL.md): the pad is read-only until the saved answer has loaded, saves as the student types,
 // and goes read-only again if saves stop being acknowledged (host-sync.ts). Messages from the page are read here and handed to HostSync.
@@ -15,7 +15,7 @@ export function setupHostLink(editor: CodeEditor, panel: AnswerPanel, remember: 
 
   const sync = new HostSync(
     panel,
-    (message) => window.parent.postMessage(message, '*'),
+    (message) => postToPage(message),
     (state) => {
       if ((state === 'ready' || state === 'readonly') && !openedRemembered) { openedRemembered = true; remember('load'); }
       const view = statusView(state, ui);

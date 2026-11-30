@@ -1,4 +1,4 @@
-import type { HostMessage } from './types';
+import { MSG, type HostMessage, type PadMessage } from './protocol';
 
 // The pad is only useful in Moodle if what the student writes can be saved, so it fails closed:
 // read-only until the saved answer has loaded, and read-only again if saves stop being acknowledged.
@@ -38,7 +38,7 @@ export class HostSync {
 
   constructor(
     private editor: SyncEditor,
-    private post: (message: unknown) => void,
+    private post: (message: PadMessage) => void,
     private onState: (state: SyncState) => void,
     private timing: SyncTiming = DEFAULT_TIMING
   ) {}
@@ -53,7 +53,7 @@ export class HostSync {
 
   private requestContent() {
     if (this.loaded) return;
-    this.post({ type: 'REQUEST_CONTENT' });
+    this.post({ type: MSG.REQUEST_CONTENT });
     this.loadTimer = setTimeout(() => {
       if (this.loaded) return;
       if (Date.now() - this.loadStartedAt >= this.timing.loadGiveUpMs) this.onState('no-host');
@@ -63,7 +63,7 @@ export class HostSync {
 
   handleMessage(msg: HostMessage) {
     switch (msg.type) {
-      case 'LOAD_CONTENT': {
+      case MSG.LOAD_CONTENT: {
         const { content, config } = msg.payload || {};
         // Only the first load sets the text; a later one must never overwrite what the student has written.
         if (!this.loaded) {
@@ -76,7 +76,7 @@ export class HostSync {
         this.onState(this.configReadOnly ? 'readonly' : 'ready');
         break;
       }
-      case 'SYNC_ACK': {
+      case MSG.SYNC_ACK: {
         if (this.locked) break;
         const wasFailed = this.saveFailed;
         this.saveFailed = false;
@@ -89,7 +89,7 @@ export class HostSync {
         }
         break;
       }
-      case 'INSERT_CONTENT': {
+      case MSG.INSERT_CONTENT: {
         if (this.locked || this.editor.isReadOnly) return;
         const active = document.activeElement;
         if (active instanceof HTMLElement && (active.isContentEditable || ['TEXTAREA', 'INPUT'].includes(active.tagName))) {
@@ -98,7 +98,7 @@ export class HostSync {
         }
         break;
       }
-      case 'ERROR_LOCKDOWN': {
+      case MSG.ERROR_LOCKDOWN: {
         this.locked = true;
         this.editor.setReadOnly(true);
         this.onState('locked');
@@ -115,7 +115,7 @@ export class HostSync {
 
   private send() {
     this.lastMsgId = 'msg-' + Math.random().toString(36).slice(2, 11);
-    this.post({ type: 'SYNC_CONTENT', msgId: this.lastMsgId, payload: { content: this.editor.getValue(), msgId: this.lastMsgId } });
+    this.post({ type: MSG.SYNC_CONTENT, msgId: this.lastMsgId, payload: { content: this.editor.getValue(), msgId: this.lastMsgId } });
     // The timers run from the oldest unacknowledged save, so steady typing can't hide a dead connection.
     // If no acknowledgement comes in time, stop taking work that can't be saved.
     if (!this.savingTimer) this.savingTimer = setTimeout(() => this.onState('saving'), this.timing.savingDelayMs);
