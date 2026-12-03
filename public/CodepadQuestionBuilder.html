@@ -73,6 +73,8 @@
   nav#toc [aria-current="true"] .n { color:inherit; }
   nav#toc .id { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   nav#toc .tag { font-size:.7rem; opacity:.8; }
+  nav#toc .mk { color:var(--muted); font-size:.75rem; flex:none; padding:0 2px; }
+  nav#toc .total { border-top:1px solid var(--line); padding:6px 2px 2px; font-size:.85rem; margin-bottom:6px; }
   nav#toc .bad { color:var(--danger); font-weight:700; }
   nav#toc [aria-current="true"] .bad { color:#fff; }
   nav#toc .tools { display:grid; grid-template-columns:1fr 1fr; gap:6px; border-top:1px solid var(--line); padding-top:6px; }
@@ -100,6 +102,7 @@
 <nav id="toc" aria-label="Questions">
   <h2 title="Drag to reorder, or use the arrows">Questions <span class="hint" style="text-transform:none;letter-spacing:0">&middot; drag or &uarr;&darr;</span></h2>
   <ol id="toc-list"></ol>
+  <div class="total" id="toc-total" aria-live="polite"></div>
   <div class="tools">
     <button id="toc-add" class="primary" title="New question after the current one">New</button>
     <button id="toc-clone" title="Copy the current question">Duplicate</button>
@@ -110,6 +113,10 @@
 <main>
 
   <section class="card" id="qpanel" aria-label="Question">
+    <div class="qcat">
+      <label for="name" title="Names the files you export (.xml and .json) and is kept in the saved set, so an import brings it back">Name of this set</label>
+      <input id="name" placeholder="e.g. Week 3 quiz">
+    </div>
     <div class="qcat" title="Questions import under this name in the question bank (created if missing; use Parent/Child for a subcategory). Tick &quot;Get category from file&quot; when importing.">
       <label for="category">Question bank category / group</label>
       <input id="category" placeholder="e.g. Python/Week 3">
@@ -401,7 +408,10 @@ function tagList(q, settings) {
   return out;
 }
 function buildXml(questions, settings) {
-  var out = ['<?xml version="1.0" encoding="UTF-8"?>', '<quiz>'];
+  var out = ['<?xml version="1.0" encoding="UTF-8"?>'];
+  // (the set's name, so an import of this file can bring it back: Moodle ignores a comment)
+  if (fileBase(settings.name)) out.push('<!-- codepad-set: ' + fileBase(settings.name).replace(/-{2,}/g, '-') + ' -->');
+  out.push('<quiz>');
   if (settings.category.trim()) {
     out.push('  <question type="category">', '    <category><text>$course$/' + xmlEscape(settings.category.trim()) + '</text></category>', '  </question>');
   }
@@ -476,6 +486,15 @@ function previewDoc(q, settings, number) {
     '<div class="ablock"><div class="answer"><textarea name="q' + number + ':1_answer" rows="' + rows + '"></textarea></div></div></div></div></div>' +
     '</body></html>';
 }
+// The marks of every question added up; a mark that is not a number counts as nothing (validate reports it).
+function totalMarks(questions) {
+  return questions.reduce(function (sum, q) { var m = Number(q.marks); return sum + (m >= 0 ? m : 0); }, 0);
+}
+function formatMarks(n) { return String(Math.round(n * 100) / 100); }
+// A name for a set as the start of a file name: letters, digits, spaces and a few marks; anything else is dropped. Empty if nothing is left.
+function fileBase(name) {
+  return String(name || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+}
 // END-PURE
 
 /* ---- page ---- */
@@ -486,8 +505,8 @@ function previewDoc(q, settings, number) {
   var qstyle = document.createElement('style');
   qstyle.textContent = questionCss('#qwrap');
   document.head.append(qstyle);
-  var SETTING_KEYS = ['category', 'tags', 'origin', 'version', 'strategy', 'format'];
-  var state = { questions: [], settings: { category: '', tags: '', origin: 'https://pythoncodepad.com', version: null, versionAuto: true, strategy: 'default', format: 'monospaced' } };
+  var SETTING_KEYS = ['name', 'category', 'tags', 'origin', 'version', 'strategy', 'format'];
+  var state = { questions: [], settings: { name: '', category: '', tags: '', origin: 'https://pythoncodepad.com', version: null, versionAuto: true, strategy: 'default', format: 'monospaced' } };
   var active = 0;
   var tab = 'edit';
 
@@ -790,8 +809,8 @@ function previewDoc(q, settings, number) {
   function problemIndexes() {
     var bad = {};
     validate(state.questions).forEach(function (p) {
-      var m = /^Question (\d+):/.exec(p);
-      if (m) bad[+m[1] - 1] = true;
+      var m = /^Question (\d+): (.*)$/.exec(p);
+      if (m) (bad[+m[1] - 1] = bad[+m[1] - 1] || []).push(m[2]);   // (what is wrong with each question, for the "!" beside it)
     });
     return bad;
   }
@@ -799,9 +818,14 @@ function previewDoc(q, settings, number) {
   function clearOver() {
     document.querySelectorAll('#toc-list .over-before, #toc-list .over-after').forEach(function (e) { e.classList.remove('over-before', 'over-after'); });
   }
+  function showTotal() {
+    var n = state.questions.length;
+    $('toc-total').textContent = n ? 'Total: ' + formatMarks(totalMarks(state.questions)) + ' mark' + (totalMarks(state.questions) === 1 ? '' : 's') + ' across ' + n + ' question' + (n === 1 ? '' : 's') : '';
+  }
   function renderToc() {
     var list = $('toc-list'), bad = problemIndexes(), last = state.questions.length - 1;
     list.replaceChildren();
+    showTotal();
     state.questions.forEach(function (q, i) {
       var li = document.createElement('li');
       li.draggable = true;
@@ -813,7 +837,7 @@ function previewDoc(q, settings, number) {
       var id = document.createElement('span'); id.className = 'id'; id.textContent = q.id.trim() || '(no ID)';
       var tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = q.mode === 'pycopad' ? 'code' : 'txt';
       b.append(n, id, tag);
-      if (bad[i]) { var w = document.createElement('span'); w.className = 'bad'; w.textContent = '!'; w.title = 'Needs attention'; b.append(w); }
+      if (bad[i]) { var w = document.createElement('span'); w.className = 'bad'; w.textContent = '!'; w.title = bad[i].join(' '); b.append(w); }
       b.addEventListener('click', function () { goTo(i); });
       function arrow(label, cls, text, to, disabled) {
         var a = document.createElement('button');
@@ -822,7 +846,8 @@ function previewDoc(q, settings, number) {
         a.addEventListener('click', function () { moveQuestion(i, to, cls); });
         return a;
       }
-      li.append(grip, b, arrow('Move up', 'mvu', '↑', i - 1, i === 0), arrow('Move down', 'mvd', '↓', i + 1, i === last));
+      var mk = document.createElement('span'); mk.className = 'mk'; mk.textContent = formatMarks(Number(q.marks) || 0); mk.title = 'Marks for this question (change it under Marked out of)';
+      li.append(grip, b, mk, arrow('Move up', 'mvu', '↑', i - 1, i === 0), arrow('Move down', 'mvd', '↓', i + 1, i === last));
 
       li.addEventListener('dragstart', function (e) {
         dragFrom = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i));
@@ -1001,7 +1026,7 @@ function previewDoc(q, settings, number) {
   $('btn-export').addEventListener('click', function () { $('export-dlg').showModal(); });
   $('ex-xml').addEventListener('click', function () {
     var xml = ready(); if (!xml) { $('export-dlg').close(); return; }
-    download('moodle-questions.xml', xml, 'application/xml'); say('Downloaded moodle-questions.xml.'); $('export-dlg').close();
+    var xmlName = (fileBase(state.settings.name) || 'moodle-questions') + '.xml'; download(xmlName, xml, 'application/xml'); say('Downloaded ' + xmlName + '.'); $('export-dlg').close();
   });
   $('ex-copy').addEventListener('click', function () {
     var xml = ready(); if (!xml) { $('export-dlg').close(); return; }
@@ -1009,7 +1034,7 @@ function previewDoc(q, settings, number) {
     $('export-dlg').close();
   });
   $('ex-json').addEventListener('click', function () {
-    download('moodle-question-set.json', JSON.stringify(state, null, 2), 'application/json'); say('Saved the set.'); $('export-dlg').close();
+    var jsonName = (fileBase(state.settings.name) || 'moodle-question-set') + '.json'; download(jsonName, JSON.stringify(state, null, 2), 'application/json'); say('Saved ' + jsonName + '.'); $('export-dlg').close();
   });
   $('clear').addEventListener('click', function () {
     if (!confirm('Remove all questions?')) return;
@@ -1107,6 +1132,10 @@ function previewDoc(q, settings, number) {
     if (doc.getElementsByTagName('parsererror').length || !doc.documentElement || doc.documentElement.tagName !== 'quiz') throw new Error('That is not a Moodle XML question file.');
     var res = { questions: [], settings: {}, skipped: 0, lossy: 0 };
     lossy = 0;
+    for (var node = doc.firstChild; node; node = node.nextSibling) {   // (the name an export of this builder wrote: <!-- codepad-set: name -->)
+      var named = node.nodeType === 8 && /^\s*codepad-set:\s*(.+?)\s*$/.exec(node.nodeValue);
+      if (named) { res.settings.name = named[1]; break; }
+    }
     for (var el = doc.documentElement.firstElementChild; el; el = el.nextElementSibling) {
       if (el.tagName !== 'question') continue;
       var type = el.getAttribute('type');
@@ -1179,6 +1208,9 @@ function previewDoc(q, settings, number) {
     var body = text.replace(/^﻿/, '').trim(), res;
     res = body.charAt(0) === '{' ? parseSetJson(body) : parseMoodleXml(body);
     if (!res.questions.length) { say('No essay questions were found in ' + name + '.'); return; }
+    // (a file with no name inside takes its file's name, unless that is only the name this builder gives a download that had none)
+    var fromFile = fileBase(name.replace(/\.(xml|json)$/i, ''));
+    if (!res.settings.name && fromFile && !/^moodle-question(s|-set)$/.test(fromFile)) res.settings.name = fromFile;
     if (!state.questions.length || isPristine()) { applyImport(res, 'replace', name); return; }
     pending = { res: res, name: name };
     $('import-msg').textContent = 'Found ' + res.questions.length + ' question' + (res.questions.length === 1 ? '' : 's') + ' in ' + name + '. You currently have ' + state.questions.length + '.';

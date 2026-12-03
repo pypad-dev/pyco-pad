@@ -29,7 +29,7 @@ import { collectEmbeds, folderOf, hasEmbeds, makePadFrame, makeResizeHandle, pad
     checkImagePart: 'the example code box',
     checkPadPart: 'the code pad',
     checkJoin: ' and ',
-    setupTitle: 'PycoPad setup check',
+    setupTitle: 'PythonCodepad setup check',
     setupChecking: 'Checking this page’s scripts…',
     setupReady: 'This page’s scripts are ready.',
     setupFailed: 'This page could not load: {files}. Tell your teacher.',

@@ -20,7 +20,7 @@ On a Moodle page students open **before** the test, with the exact version the q
 <script src="https://pythoncodepad.com/v1.2.0/pycopad-mdl-quiz.js" data-preload></script>
 ```
 
-It has to be in the course page itself. A browser stores a file for the page and frame that asked for it, so opening pythoncodepad.com directly stores nothing for the Moodle page. Opened on its own, the page still runs and reports what this network allows, and says that it does not prepare a course page.
+It has to be in the course page itself. A browser stores a file for the page and frame that asked for it, so opening pythoncodepad.com directly stores nothing for the Moodle page. Opened on its own, the page still runs and reports what this network allows, but does not prepare a course page (it does not say so on the page).
 
 ### Choosing what runs
 
@@ -29,7 +29,8 @@ It has to be in the course page itself. A browser stores a file for the page and
 | Check | What it does |
 |---|---|
 | `files` | fetches every file in the folder's `files.json`, then asks the browser for each from its own store |
-| `skulpt` | starts the Python engine on the page, in a frame of the pad, and runs a statement |
+| `image` | draws an example code image (`print("ok")`), the same way a question's code images are drawn |
+| `skulpt` | starts the Python engine on the page, in a frame of the pad, and runs a statement; that frame stays on the page as the example pad |
 | `worker` | the same with `kernel=worker` (docs/KERNEL.md): checks that the network and the browser allow a worker |
 
 A name that is not a check is shown as a failed step; the others still run. To add a check, add it to `CHECKS` in `src/host/setup-load.ts`, with a case in `tests/setup-load.test.ts` (a new one that is not a Python engine also needs its function in `src/host/setup.ts`).
@@ -37,6 +38,8 @@ A name that is not a check is shown as a failed step; the others still run. To a
 `?start=0` opens the page without running it (press **Run again**).
 
 ## What it reports
+
+The page is called **PythonCodepad Setup** (the name students and teachers know) and wears the pad's theme: dark, light or high contrast, as chosen in the pad's Settings and kept in this browser. It shows an example code image and the example pad that has run, so a person can see what a working page looks like.
 
 A summary first: one line (*All checks passed.* or *N checks reported a problem.*) and, under it, a line for each problem. **Technical details** (closed until opened) holds the table of every check with its result and detail, and the list of every program file with whether it loaded and was stored. The tags under *Checks* gain a tick as each passes. The heading names the release (`version.json`).
 

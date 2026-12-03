@@ -6,11 +6,14 @@ export interface Check {
   label: string;
   /** For a Python engine: the address options of the pad frame that starts it (docs/PROTOCOL.md). Absent for a check that is not an engine. */
   engine?: string;
+  /** For an engine: its frame stays on the page, as the example pad, instead of being removed when it has run. */
+  show?: boolean;
 }
 
 export const CHECKS: readonly Check[] = [
   { id: 'files', label: 'Program files' },
-  { id: 'skulpt', label: 'Python engine', engine: '' },
+  { id: 'image', label: 'Code image' },
+  { id: 'skulpt', label: 'Python engine', engine: '', show: true },
   { id: 'worker', label: 'Python engine in a worker', engine: 'kernel=worker' },
 ];
 

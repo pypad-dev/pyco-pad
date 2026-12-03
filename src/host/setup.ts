@@ -1,9 +1,11 @@
 import { MSG, postToPage, type OutputPayload } from '../protocol';
+import { render as drawCodeImages } from '../code-images';
+import { THEME_KEY } from '../theme';
 import { CHECKS, DEFAULT_LOAD, parseLoad, type Check } from './setup-load';
 
-// The setup page (public/setup.html, served at <folder>/setup): loads what a release needs into the browser and reports each step, so a school network that refuses some connections is found
+// The setup page of PythonCodepad (public/setup.html, served at <folder>/setup): loads what a release needs into the browser and reports each step, so a school network that refuses some connections is found
 // before a test and not during it (docs/SETUP-CHECK.md). `files` fetches every file in the folder's files.json and asks the browser whether it kept them; each Python engine is started in a
-// hidden frame of the pad itself and runs a statement, the way the page's start check does. The checks run are the ones in `load` (setup-load.ts). A browser keeps files for the page that
+// frame of the pad itself and runs a statement, the way the page's start check does; the first stays on the page as an example pad, with an example code image above it. The checks run are the ones in `load` (setup-load.ts). A browser keeps files for the page that
 // asked, so this is run in the course page (the quiz script's data-preload puts it there); opened on its own it still reports what this network allows. When framed, it tells the page how it went.
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
@@ -16,6 +18,13 @@ const el = (tag: string, text?: string, className?: string) => {
 const lastLine = (text: string) => text.trim().split('\n').pop() || '';
 const STATES = { done: 'passed', failed: 'failed', working: 'running', waiting: 'waiting' } as const;
 type State = keyof typeof STATES;
+
+// The page wears the pad's theme (Settings in the pad: dark, light or high contrast), kept in this browser under the same key. Until one has been chosen it follows the computer's
+// light or dark setting. (The example pad below is the pad itself, which is dark until its own Settings say otherwise.)
+let theme: string | null = null;
+try { theme = localStorage.getItem(THEME_KEY); } catch { /* none saved */ }
+if (!theme && matchMedia('(prefers-color-scheme: light)').matches) theme = 'light';
+if (theme === 'light' || theme === 'hc') document.documentElement.classList.add(`theme-${theme}`);
 
 const query = new URLSearchParams(location.search);
 const load = query.get('load') || DEFAULT_LOAD;
@@ -114,16 +123,27 @@ async function runFiles(check: Check) {
   else mark('failed', `${paths.length} loaded, only ${kept} stored (a browser setting may clear stored files)`);
 }
 
-// --- an engine: the pad in a hidden frame runs a statement and says what it printed ---
+// --- the code image: drawn from the same payload the pad's code-image addresses use (docs/CODE-IMAGE.md) ---
 const EXPECTED = 'ok';
-const PAYLOAD = btoa(`print("${EXPECTED}")`).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); // (a pad address's #b= form: base64url, as in the start check)
+const PAYLOAD = btoa(`print("${EXPECTED}")`).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); // (base64url, as in the start check)
+function runImage(check: Check) {
+  const mark = row(check.id, check.label);
+  const holder = $('image');
+  holder.removeAttribute('data-rendered');
+  holder.setAttribute('data-code-image', `${PAYLOAD}&alt=${encodeURIComponent(`Example code: print("${EXPECTED}")`)}`);
+  drawCodeImages(document);
+  if (holder.querySelector('canvas')) mark('done');
+  else mark('failed', 'the example code could not be drawn');
+}
+
+// --- an engine: the pad in a hidden frame runs a statement and says what it printed ---
 async function runEngine(check: Check) {
   const mark = row(check.id, check.label);
   mark('working');
   const frame = document.createElement('iframe');
   frame.title = check.label;
   frame.src = `./?autorun=true&shareOutput=true${check.engine ? `&${check.engine}` : ''}#b=${PAYLOAD}`;
-  $('panel').append(frame);
+  $(check.show ? 'pad' : 'panel').append(frame);
   try {
     const result = await withTimeout(new Promise<OutputPayload>((resolve) => {
       window.addEventListener('message', function listen(e: MessageEvent) {
@@ -138,7 +158,7 @@ async function runEngine(check: Check) {
   } catch (error) {
     mark('failed', (error as Error).message);
   } finally {
-    frame.remove(); // (a worker ends with its frame)
+    if (!check.show) frame.remove(); // (a worker ends with its frame)
   }
 }
 
@@ -152,8 +172,7 @@ function problemText(id: string, detail: string) {
 function summarise() {
   const failed = [...results].filter(([, r]) => !r.ok);
   $('problems').replaceChildren(...(running ? [] : failed.map(([id, r]) => el('li', problemText(id, r.detail)))));
-  const alone = window.top === window ? ' This page was opened on its own: it shows what this network allows, but does not prepare a course page.' : '';
-  $('summary').textContent = running ? 'Running.' : failed.length ? `${failed.length} check${failed.length === 1 ? '' : 's'} reported a problem.` : `All checks passed.${alone}`;
+  $('summary').textContent = running ? 'Running.' : failed.length ? `${failed.length} check${failed.length === 1 ? '' : 's'} reported a problem.` : 'All checks passed.';
   document.body.setAttribute('data-setup-state', running ? 'running' : failed.length ? 'failed' : 'done');
   if (!running && window.parent !== window) {
     postToPage({ type: MSG.PYCOPAD_SETUP, payload: { ok: failed.length === 0, checks: [...results].map(([id, r]) => ({ id, ok: r.ok, detail: r.detail })) } });
@@ -167,6 +186,9 @@ async function run() {
   ($('checks') as HTMLTableElement).tBodies[0].replaceChildren();
   results.clear();
   const asked = parseLoad(load);
+  $('pad').replaceChildren(); // (the example pad of the run before)
+  $('image').replaceChildren();
+  $('example').hidden = !asked.some((a) => a.error === null && (a.check.id === 'image' || a.check.show));
   const shown = asked.filter((a) => a.check.id !== 'files'); // (the program files are a detail: their table is under Technical details, and a failure shows in the summary)
   $('core').parentElement!.hidden = shown.length === 0;
   $('core').replaceChildren(...shown.map((a) => {
@@ -179,6 +201,7 @@ async function run() {
   for (const { check, error } of asked) {
     if (error) row(check.id, check.id)('failed', error);
     else if (check.id === 'files') await runFiles(check);
+    else if (check.id === 'image') runImage(check);
     else await runEngine(check);
   }
   running = false;
@@ -194,13 +217,13 @@ async function showVersion() {
     const found = response.ok ? await response.json() : null;
     if (found && typeof found.version === 'string') name = `v${found.version}${name && name !== `v${found.version}` ? ` (${name})` : ''}`;
   } catch { /* the folder's name stands */ }
-  if (name) $('title').textContent = `PycoPad Setup (${name})`;
+  if (name) $('title').textContent = `PythonCodepad Setup (${name})`;
 }
 
 $('copy').addEventListener('click', () => {
   const url = new URL(location.href);
   url.search = new URLSearchParams({ load }).toString();
-  const html = `<iframe src="${url.href}" title="PycoPad setup check" style="width:100%;height:420px;border:1px solid #888"></iframe>`;
+  const html = `<iframe src="${url.href}" title="PythonCodepad setup check" style="width:100%;height:420px;border:1px solid #888"></iframe>`;
   const box = $('embed') as HTMLTextAreaElement;
   box.value = html;
   box.style.display = 'block';

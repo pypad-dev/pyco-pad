@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 const html = readFileSync(new URL('../public/moodle-xml-builder.html', import.meta.url), 'utf8');
 const block = html.slice(html.indexOf('// BEGIN-PURE'), html.indexOf('// END-PURE'));
 const lib = new Function(
-  `${block}; return { xmlEscape, cdata, mdToHtml, pycopadSnippet, startPageSnippet, validate, tagList, buildXml, padBase, splitPadSrc, versionChoices };`
+  `${block}; return { xmlEscape, cdata, mdToHtml, pycopadSnippet, startPageSnippet, validate, tagList, buildXml, totalMarks, formatMarks, fileBase, padBase, splitPadSrc, versionChoices };`
 )() as any;
 
 const settings = { category: 'Week 1', tags: 'python', origin: 'https://pad.example/', strategy: 'default', format: 'monospaced' };
@@ -294,5 +294,32 @@ describe('the start page text', () => {
     expect(text).toMatch(/^<p data-pycopad-fallback>This test uses a Python code pad\./);
     expect(text).toContain('tell an invigilator before you start.</p>');
     expect(text).toMatch(/<script src="https:\/\/pad\.example\/v1\.2\.0\/pycopad-mdl-quiz\.js" data-start-check><\/script>$/);
+  });
+});
+
+describe('the total of the marks', () => {
+  it('adds the marks of every question, counting one that is not a number as nothing', () => {
+    expect(lib.totalMarks([q({ marks: 2 }), q({ marks: '3.5' }), q({ marks: '' }), q({ marks: 'x' }), q({ marks: -1 })])).toBe(5.5);
+    expect(lib.totalMarks([])).toBe(0);
+  });
+  it('shows it without a trail of decimals', () => {
+    expect(lib.formatMarks(0.1 + 0.2)).toBe('0.3');
+    expect(lib.formatMarks(12)).toBe('12');
+  });
+});
+
+describe('the name of the set', () => {
+  it('makes a file name: characters a file cannot have are dropped, and an empty one stays empty', () => {
+    expect(lib.fileBase('Week 3: quiz/1?')).toBe('Week 3 quiz1');
+    expect(lib.fileBase('  a   b ')).toBe('a b');
+    expect(lib.fileBase('')).toBe('');
+    expect(lib.fileBase(undefined)).toBe('');
+  });
+  it('is written into the XML as a comment before the quiz, and left out when there is none', () => {
+    const named = lib.buildXml([q()], { ...settings, name: 'Week 3 quiz' });
+    expect(named).toContain('<!-- codepad-set: Week 3 quiz -->');
+    expect(named.indexOf('<!--')).toBeLessThan(named.indexOf('<quiz>'));
+    expect(lib.buildXml([q()], settings)).not.toContain('<!--');
+    expect(lib.buildXml([q()], { ...settings, name: 'a -- b' })).toContain('<!-- codepad-set: a - b -->');
   });
 });

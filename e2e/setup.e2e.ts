@@ -16,7 +16,51 @@ test('both engines start and run a statement, and the summary says all passed', 
   await expect(check(page, 'worker')).toHaveAttribute('data-state', 'done');
   await expect(page.locator('#core .tag[data-state="done"]')).toHaveCount(2);
   await expect(page.locator('#core .tag')).toHaveCount(2);
-  await expect(page.locator('#panel iframe')).toHaveCount(0); // (each frame is removed when its check is done, which ends a worker)
+  await expect(page.locator('#panel iframe')).toHaveCount(0); // (the worker's frame is removed when its check is done, which ends the worker)
+  await expect(page.locator('#pad iframe')).toHaveCount(1); // (the page engine's stays, as the example pad)
+});
+
+test('the code image is drawn, and the example pad is on the page and has run', async ({ page }) => {
+  await page.goto('/setup.html?load=image+skulpt');
+  await finished(page);
+  await expect(check(page, 'image')).toHaveAttribute('data-state', 'done');
+  await expect(page.locator('#image canvas')).toBeVisible();
+  const pad = page.frameLocator('#pad iframe');
+  await expect(pad.locator('#btn-run')).toBeVisible();
+  await expect(pad.locator('#output')).toContainText('ok');
+});
+
+test('the example is left out when no check uses it', async ({ page }) => {
+  await page.goto('/setup.html?load=worker');
+  await finished(page);
+  await expect(page.locator('#example')).toBeHidden();
+});
+
+test('the page takes the pad\'s theme from this browser', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('py_ide_theme', 'light'));
+  await page.goto('/setup.html?start=0');
+  await expect(page.locator('html')).toHaveClass(/theme-light/);
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(243, 243, 243)');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('PythonCodepad Setup');
+});
+
+test('with no theme chosen the page follows the computer: light or dark', async ({ browser }) => {
+  for (const [scheme, background] of [['light', 'rgb(243, 243, 243)'], ['dark', 'rgb(46, 46, 46)']] as const) {
+    const context = await browser.newContext({ colorScheme: scheme });
+    const page = await context.newPage();
+    await page.goto('/setup.html?start=0');
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), scheme).toBe(background);
+    await context.close();
+  }
+});
+
+test('a theme chosen in the pad wins over the computer\'s setting', async ({ browser }) => {
+  const context = await browser.newContext({ colorScheme: 'light' });
+  await context.addInitScript(() => localStorage.setItem('py_ide_theme', 'dark'));
+  const page = await context.newPage();
+  await page.goto('/setup.html?start=0');
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(46, 46, 46)');
+  await context.close();
 });
 
 test('a check that does not exist is reported, and the others still run', async ({ page }) => {
@@ -59,6 +103,7 @@ test('the details are closed until opened, and Run again runs the checks again',
 
 test('the embed button gives the iframe HTML with the current choice of checks', async ({ page }) => {
   await page.goto('/setup.html?load=files+worker&start=0');
+  await page.locator('#technical > summary').click(); // (the button is in the technical details)
   await page.getByRole('button', { name: /Copy iframe HTML/ }).click();
   expect(await page.locator('#embed').inputValue()).toMatch(/^<iframe src="[^"]*\/setup\.html\?load=files\+worker"/);
 });
@@ -74,7 +119,7 @@ async function coursePage(page: Page, attribute: string) {
   await page.route(`${HOST}/course`, (route) => route.fulfill({ contentType: 'text/html', body: `<!doctype html><meta charset="utf-8"><title>Course</title><body><p>Before the test</p><script src="${PAD}/pycopad-mdl-quiz.js" ${attribute}></script></body>` }));
   await page.addInitScript(() => { (window as any).__setup = null; window.addEventListener('message', (e) => { if (e.data?.type === 'PYCOPAD_SETUP') (window as any).__setup = e.data.payload; }); });
   await page.goto(`${HOST}/course`);
-  return { frame: page.locator('iframe[title="PycoPad setup check"]'), inside: page.frameLocator('iframe[title="PycoPad setup check"]') };
+  return { frame: page.locator('iframe[title="PythonCodepad setup check"]'), inside: page.frameLocator('iframe[title="PythonCodepad setup check"]') };
 }
 
 test('data-preload with a value passes the choice on, and the frame tells the course page how it went', async ({ page }) => {
