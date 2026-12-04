@@ -89,3 +89,15 @@ test('a file with no name inside gives its file name, and an unnamed set keeps t
   await page.locator('#ex-json').click();
   expect((await json).suggestedFilename()).toBe('moodle-question-set.json');
 });
+
+test('marks are kept as numbers, not text, as they are typed and when an older set with text is opened', async ({ browser }) => {
+  const page = await open(browser);
+  await setMarks(page, 0, '2.5');
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('moodle_xml_builder_v1')!).questions.map((q: { marks: unknown }) => typeof q.marks + ':' + q.marks));
+  expect(await stored()).toEqual(['number:2.5']);
+  // a set saved by an older builder, with the marks as text, comes in as numbers
+  const old = JSON.stringify({ questions: [{ id: 'Q1', marks: '3', content: 'x' }, { id: 'Q2', marks: ' 1.5 ', content: 'y' }, { id: 'Q3', marks: 'lots', content: 'z' }], settings: {} });
+  await page.locator('#file').setInputFiles({ name: 'old.json', mimeType: 'application/json', buffer: Buffer.from(old) });
+  await expect(page.locator('#toc-total')).toHaveText('Total: 5.5 marks across 3 questions'); // (3 + 1.5 + the default 1 for what is not a number)
+  expect(await stored()).toEqual(['number:3', 'number:1.5', 'number:1']);
+});

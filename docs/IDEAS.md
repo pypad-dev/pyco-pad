@@ -32,10 +32,6 @@ Things talked about and left for later. None of this is decided or planned; each
 - **Redirect http to https** at the Cloudflare zone ("Always Use HTTPS"), since the site answers a plain http address with a 404.
 - **A "this version has code images" check in the builder,** so a question that uses one cannot be exported with a version older than 1.1.
 
-## Pad options out of the address
-
-The pad's page is asked for as `/v1.2.0/?sync=true&rows=8&notes=true`, so a browser keeps a separate copy for each combination and the setup check cannot load them all in advance. Passing the options after `#` (the fragment is not part of what is kept) would let one kept page serve every question. It touches `src/main.ts` (where the options are read), the quiz script and the toggle plugin (which build the address), and the pad's own `#c=` / `#b=` code forms, which share the fragment. Older pages that still use the query would need to keep working.
-
 ## Marking from the page
 
 `PYCOPAD_OUTPUT` (docs/PROTOCOL.md) tells a page what a run printed, and is the start of a way for a marker's page to read what an answer does. Marking needs more: run tests the student has never seen against the answer (`exec`, as in PyNote's `PYPAD_CONTROL`, docs/CONTROL.md in ~/pynote/pynote), a time limit for a runaway loop (Skulpt's execution limit, now on only in Safe Mode), and a `stop`. The tests belong on the marker's page, never in the student's, and a mark stays a suggestion for the marker. A 1.3.0 job, with the manager's "Run tests on all answers".

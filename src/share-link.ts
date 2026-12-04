@@ -1,21 +1,22 @@
 import type { CodeEditor } from './code-editor';
 import { decode } from './code-image/format';
 import { showNotice } from './notice';
+import { readAddress } from './address';
 
 declare var LZString: any;
 
-// Code in the address: `#c=` is the code compressed (what Share copies), `#b=` is plain base64 (a code image's link, code-image.ts). Loaded at the start and when the address changes.
+// Code in the address (address.ts): `#c=` is the code compressed (what Share copies), `#b=` is plain base64 (a code image's link, code-image.ts). Loaded at the start and when the address changes.
 export function setupCodeFromAddress(editor: Pick<CodeEditor, 'setValue'>) {
   const load = () => {
-    const hash = window.location.hash;
-    if (hash.startsWith('#b=')) {
-      const code = decode(hash.substring(3));
-      if (code) editor.setValue(code);
-    } else if (hash.startsWith('#c=')) {
+    const { code } = readAddress();
+    if (code?.form === 'b') {
+      const text = decode(code.value);
+      if (text) editor.setValue(text);
+    } else if (code?.form === 'c') {
       try {
         if (typeof LZString !== 'undefined') {
-          const code = LZString.decompressFromEncodedURIComponent(hash.substring(3));
-          if (code) editor.setValue(code);
+          const text = LZString.decompressFromEncodedURIComponent(code.value);
+          if (text) editor.setValue(text);
         }
       } catch (e) {
         console.error('Failed to decompress code from URL', e);

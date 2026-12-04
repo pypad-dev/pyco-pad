@@ -13,17 +13,18 @@ import { setupSavedVersions } from './saved-versions';
 import { setupHostLink } from './host-link';
 import { setupSettings } from './settings';
 import { setupFrameHeight } from './frame-height';
+import { readAddress } from './address';
 import { MSG, postToPage } from './protocol';
 
 // The pad's starting point: it reads the address, makes the editor, the Python runner and the answer panel, and hands them to the parts that each do one job
 // (settings.ts, saved-versions.ts, host-link.ts, share-link.ts, frame-height.ts, edit-menu.ts). Nothing else is decided here.
 
-// --- The address (docs/PROTOCOL.md) ---
+// --- The address (docs/PROTOCOL.md): options after ? or after # (address.ts) ---
 // editor=cm6 chooses the CodeMirror 6 editor (docs/EDITOR.md); sync=true means the pad frames an answer box; safeMode and rows are for the page that frames it.
 // Two options for a page that frames the pad: autorun runs the code once it has loaded (a check that Python works), and shareOutput tells the page how each
 // run ended, as { type: 'PYCOPAD_OUTPUT', payload: { text, error } }. A pad says nothing to its page unless asked. Notes and saved output only mean something
 // when there is an answer to save them with.
-const urlParams = new URLSearchParams(window.location.search);
+const urlParams = readAddress().options;
 const isSyncEnabled = urlParams.get('sync') === 'true';
 const isSafeModeVisible = urlParams.get('safeMode') === 'true';
 const targetRows = parseInt(urlParams.get('rows') || '0', 10);

@@ -357,6 +357,16 @@ describe('the frame\'s height', () => {
   });
 });
 
+describe('the pad\'s address', () => {
+  const frameSrc = (attributes: string) => { run(attributes); return document.querySelector('iframe[data-lms-widget]')!.getAttribute('src')!; };
+
+  it('puts the options after #, so every question asks for the same address and the browser keeps one copy of the page', () => {
+    const src = frameSrc('data-strategy=default data-notes=true data-editor=cm6');
+    expect(src).toMatch(/\/#sync=true&notes=true&editor=cm6$/);
+    expect(src).not.toContain('?');
+  });
+});
+
 describe('asking for the CodeMirror 6 editor', () => {
   const frameSrc = (attributes: string) => { run(attributes); return document.querySelector('iframe[data-lms-widget]')!.getAttribute('src')!; };
 
@@ -369,7 +379,7 @@ describe('asking for the CodeMirror 6 editor', () => {
   });
   it('keeps the other options beside it', () => {
     const src = frameSrc('data-strategy=default data-notes=true data-save-output=true data-editor=cm6');
-    expect(src).toMatch(/\?sync=true.*&notes=true&saveOutput=true&editor=cm6$/);
+    expect(src).toMatch(/#sync=true.*&notes=true&saveOutput=true&editor=cm6$/);
   });
 });
 

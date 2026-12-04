@@ -49,17 +49,21 @@ export function makePadFrame(height: string | number, background: string): PadFr
   return frame;
 }
 
-/** The pad's address for a question: its rows, the options the question's script asked for, the editor and the engine. */
+/**
+ * The pad's address for a question: its rows, the options the question's script asked for, the editor and the engine, after `#`. The part after `#` is not part of what a browser
+ * keeps a page under, so every question asks for the same address and the browser keeps one copy of the pad's page (src/address.ts; the pad also reads options after `?`).
+ */
 export function padAddress(base: string, embed: HTMLElement, rows: number): string {
-  const rowsParam = rows > 0 ? `&rows=${rows}` : '';
+  const options = ['sync=true'];
+  if (rows > 0) options.push(`rows=${rows}`);
   // Question options: data-notes and data-save-output on the embed switch on the notes view and the saved output.
-  const optionParams = [['notes', 'data-notes'], ['saveOutput', 'data-save-output']]
-    .filter(([, attr]) => embed.getAttribute(attr) === 'true').map(([key]) => `&${key}=true`).join('');
+  if (embed.getAttribute('data-notes') === 'true') options.push('notes=true');
+  if (embed.getAttribute('data-save-output') === 'true') options.push('saveOutput=true');
   // data-editor="cm6" asks for the CodeMirror 6 editor (docs/EDITOR.md); without it the pad uses the textarea editor.
-  const editorParam = embed.getAttribute('data-editor') === 'cm6' ? '&editor=cm6' : '';
+  if (embed.getAttribute('data-editor') === 'cm6') options.push('editor=cm6');
   // data-kernel="worker" asks for Python in a worker (docs/KERNEL.md): the Run button becomes Stop while the code runs.
-  const kernelParam = embed.getAttribute('data-kernel') === 'worker' ? '&kernel=worker' : '';
-  return `${base}/?sync=true${rowsParam}${optionParams}${editorParam}${kernelParam}`;
+  if (embed.getAttribute('data-kernel') === 'worker') options.push('kernel=worker');
+  return `${base}/#${options.join('&')}`;
 }
 
 /** The pad frame a window belongs to, among the ones these scripts made. */

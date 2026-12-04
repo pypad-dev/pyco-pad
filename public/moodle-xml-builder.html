@@ -490,6 +490,12 @@ function previewDoc(q, settings, number) {
 function totalMarks(questions) {
   return questions.reduce(function (sum, q) { var m = Number(q.marks); return sum + (m >= 0 ? m : 0); }, 0);
 }
+// A number from what was typed or saved: text such as "2.5" counts; anything else (blank, words) is NaN, which validate reports.
+function cleanMarks(v) {
+  if (typeof v === 'number') return v;
+  if (typeof v !== 'string' || !v.trim()) return NaN;
+  return Number(v);
+}
 function formatMarks(n) { return String(Math.round(n * 100) / 100); }
 // A name for a set as the start of a file name: letters, digits, spaces and a few marks; anything else is dropped. Empty if nothing is left.
 function fileBase(name) {
@@ -542,7 +548,7 @@ function fileBase(name) {
       var b = blank(i + 1);
       return {
         id: typeof q.id === 'string' ? q.id : b.id,
-        marks: q.marks != null ? q.marks : b.marks,
+        marks: Number.isFinite(cleanMarks(q.marks)) ? cleanMarks(q.marks) : b.marks,   // (always a number, whatever an older set or file held)
         content: typeof q.content === 'string' ? q.content : '',
         model: typeof q.model === 'string' ? q.model : '',
         feedback: typeof q.feedback === 'string' ? q.feedback : '',
@@ -707,7 +713,7 @@ function fileBase(name) {
       }
 
       info.append(
-        field('Marked out of', '', input('number', q.marks, function (v) { q.marks = v; changed(); }, { min: 0, step: 'any' })),
+        field('Marked out of', '', input('number', q.marks, function (v) { q.marks = cleanMarks(v); changed(); }, { min: 0, step: 'any' })),
         field('Mode', '', mode),
         field('Answer size', '', size),
         field('Notes tab, saved with the answer', '', onOff(q.notes, function (v) { q.notes = v; })),

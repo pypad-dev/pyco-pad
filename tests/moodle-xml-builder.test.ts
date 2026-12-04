@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 const html = readFileSync(new URL('../public/moodle-xml-builder.html', import.meta.url), 'utf8');
 const block = html.slice(html.indexOf('// BEGIN-PURE'), html.indexOf('// END-PURE'));
 const lib = new Function(
-  `${block}; return { xmlEscape, cdata, mdToHtml, pycopadSnippet, startPageSnippet, validate, tagList, buildXml, totalMarks, formatMarks, fileBase, padBase, splitPadSrc, versionChoices };`
+  `${block}; return { xmlEscape, cdata, mdToHtml, pycopadSnippet, startPageSnippet, validate, tagList, buildXml, cleanMarks, totalMarks, formatMarks, fileBase, padBase, splitPadSrc, versionChoices };`
 )() as any;
 
 const settings = { category: 'Week 1', tags: 'python', origin: 'https://pad.example/', strategy: 'default', format: 'monospaced' };
@@ -321,5 +321,14 @@ describe('the name of the set', () => {
     expect(named.indexOf('<!--')).toBeLessThan(named.indexOf('<quiz>'));
     expect(lib.buildXml([q()], settings)).not.toContain('<!--');
     expect(lib.buildXml([q()], { ...settings, name: 'a -- b' })).toContain('<!-- codepad-set: a - b -->');
+  });
+});
+
+describe('marks are numbers', () => {
+  it('turns what was typed or saved into a number, and says NaN when it is not one', () => {
+    expect(lib.cleanMarks('2.5')).toBe(2.5);
+    expect(lib.cleanMarks(' 3 ')).toBe(3);
+    expect(lib.cleanMarks(4)).toBe(4);
+    for (const bad of ['', '  ', 'abc', null, undefined, true]) expect(lib.cleanMarks(bad)).toBeNaN();
   });
 });

@@ -6,20 +6,20 @@ import { LEAST_HEIGHT, desiredHeight } from '../src/frame-sizing';
 // (docs/PROTOCOL.md, "Frame height"): the frame is as tall as the pad asks, stays still, follows the font size both ways, and is not moved by a pad that never loads.
 const HOST = 'http://host.test';
 const PAD = 'http://pad.test';
-const hostPage = (rows: number) => `<!doctype html><meta charset="utf-8"><title>Question</title>
+const hostPage = (rows: number, attributes = '') => `<!doctype html><meta charset="utf-8"><title>Question</title>
 <body style="font:16px system-ui;max-width:760px;margin:1em auto">
 <div class="que essay"><div class="content"><div class="formulation">
 <p>Write a function.</p>
 <div class="answer"><textarea name="q77:1_answer" id="q77:1_answer" rows="${rows}" style="width:100%"></textarea></div>
-<script src="${PAD}/pycopad-mdl-quiz.js" data-create-pad data-strategy="default"></script>
+<script src="${PAD}/pycopad-mdl-quiz.js" data-create-pad data-strategy="default" ${attributes}></script>
 </div></div></div></body>`;
 
-async function open(page: Page, rows: number, padNeverLoads = false) {
+async function open(page: Page, rows: number, padNeverLoads = false, attributes = '') {
   const blocked = { count: 0 };
   await page.route(`${PAD}/**`, async (route) => route.fulfill({ response: await route.fetch({ url: route.request().url().replace(PAD, 'http://localhost:5199'), headers: { ...route.request().headers(), host: 'localhost:5199' } }) }));
   // (a later route is tried first, so this one comes after the one that answers for the pad)
-  if (padNeverLoads) await page.route(/pad\.test\/\?sync=true/, (route) => { blocked.count++; return route.abort(); });
-  await page.route(`${HOST}/question`, (route) => route.fulfill({ contentType: 'text/html', body: hostPage(rows) }));
+  if (padNeverLoads) await page.route(/pad\.test\/(\?.*)?$/, (route) => { blocked.count++; return route.abort(); });
+  await page.route(`${HOST}/question`, (route) => route.fulfill({ contentType: 'text/html', body: hostPage(rows, attributes) }));
   await page.goto(`${HOST}/question`);
   const frame = page.locator('iframe[data-lms-widget]');
   await expect(frame).toBeVisible();
@@ -76,4 +76,13 @@ test('a pad that never loads leaves the frame where the page put it, still', asy
   const first = await height();
   expect(first).toBe(desiredHeight(9, 11)); // (the page's own number, the same as the pad's)
   expect(await sample(page, height, 4000)).toEqual([first]);
+});
+
+test('the options follow # (one address for every question), and the pad reads them from there', async ({ page }) => {
+  const { frame, height, inside } = await open(page, 9);
+  await expect(inside.locator('#btn-run')).toBeVisible();
+  const src = (await frame.getAttribute('src'))!;
+  expect(src).toBe(`${PAD}/#sync=true&rows=9`);
+  await expect(inside.locator('body')).toHaveClass(/is-sync-enabled/); // (sync=true was read from after the #)
+  await expect.poll(height).toBe(desiredHeight(9, 11)); // (and so were the rows)
 });

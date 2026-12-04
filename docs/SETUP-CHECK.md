@@ -57,6 +57,6 @@ When framed, the page tells the course page how it went, `PYCOPAD_SETUP { ok, ch
 
 ## What it does not cover
 
-- The pad's own page is asked for with the question's options in its address (`/v1.2.0/?sync=true&rows=8&notes=true`), and a browser keeps each address separately, so the first question with a given set of options fetches that one small page (about 7 kB) when it first appears. Everything else the pad uses is already kept by the check. Moving the options out of the address would let one kept page serve every question: see docs/IDEAS.md.
+- The pad's own page is asked for as `/v1.2.0/#sync=true&rows=8&notes=true` from 1.2.0-rc.12: the options follow `#`, which is not part of what a browser keeps a page under, so every question asks for the same address and the setup check keeps the one page for all of them (docs/PROTOCOL.md). Before that the options followed `?` and each combination was fetched when its first question appeared.
 - The browser may still drop files (disk pressure, a clear-data setting). Run the check close to the test.
 - Not verified against a real firewall: a check that the quiz starts with the network to the site blocked after the setup page has run is still to do.

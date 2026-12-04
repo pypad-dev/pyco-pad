@@ -40,6 +40,8 @@ The pad keeps the saved versions of that question under the key (docs/HISTORY.md
 
 ## Options in the pad's address
 
+Options follow `#` (`/v1.2.0/#sync=true&rows=8`) or `?` (`/v1.2.0/?sync=true&rows=8`); the pad reads both (`src/address.ts`), and where a key is in both the one after `#` wins. The part after `?` is part of what a browser keeps a page under, so each set of options would be a page of its own, asked for again; the part after `#` is not, so every question that puts its options there asks for the same address and the browser keeps one copy. **From 1.2.0-rc.12 the quiz script and the toggle plugin always put them after `#`**; `?` is for a pad opened by hand and for older versions. The code (`#b=`, `#c=`) shares the `#` part, after any options: `#sync=true&rows=8&c=…`.
+
 | option | meaning |
 |---|---|
 | `sync=true` | the pad is an answer box: it uses the quiz messages above |
