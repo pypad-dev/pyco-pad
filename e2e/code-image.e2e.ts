@@ -16,11 +16,14 @@ test('two frames of the same code-image page, with different # codes, each draw 
   expect(sizes[1]).toBeGreaterThan(sizes[0]); // (three lines of code are taller than one: not the same picture)
 });
 
-test('the helper, run in the pad, prints the element to paste and then the note', async ({ page }) => {
+test('the helper, run in the pad, prints both options, each with its note', async ({ page }) => {
   await page.goto('/code-image.html');
   await page.locator('#btn-run').click();
   const output = page.locator('#output');
   await expect(output).toContainText('<div data-code-image="');
+  await expect(output).toContainText('OPTION 1');
   await expect(output).toContainText('has no iframe at all');
+  await expect(output).toContainText('OPTION 2');
+  await expect(output).toContainText('<iframe src="');
   await expect(output).toContainText('There is no page request per image, so nothing needs caching.');
 });

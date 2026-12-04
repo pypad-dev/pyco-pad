@@ -1,5 +1,4 @@
 import { MSG, postToPage, type OutputPayload } from '../protocol';
-import { render as drawCodeImages } from '../code-images';
 import { THEME_KEY } from '../theme';
 import { CHECKS, DEFAULT_LOAD, parseLoad, type Check } from './setup-load';
 
@@ -123,17 +122,30 @@ async function runFiles(check: Check) {
   else mark('failed', `${paths.length} loaded, only ${kept} stored (a browser setting may clear stored files)`);
 }
 
-// --- the code image: drawn from the same payload the pad's code-image addresses use (docs/CODE-IMAGE.md) ---
+// --- the code image: drawn by code-images.js, the script of the folder that a course page loads (docs/CODE-IMAGE.md), from the payload the pad's code-image addresses use ---
 const EXPECTED = 'ok';
 const PAYLOAD = btoa(`print("${EXPECTED}")`).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); // (base64url, as in the start check)
-function runImage(check: Check) {
+async function runImage(check: Check) {
   const mark = row(check.id, check.label);
+  mark('working');
   const holder = $('image');
   holder.removeAttribute('data-rendered');
   holder.setAttribute('data-code-image', `${PAYLOAD}&alt=${encodeURIComponent(`Example code: print("${EXPECTED}")`)}`);
-  drawCodeImages(document);
-  if (holder.querySelector('canvas')) mark('done');
-  else mark('failed', 'the example code could not be drawn');
+  document.querySelector('script[data-code-images]')?.remove(); // (loaded again each run: the check is of the file, not of a copy this page already holds)
+  const script = document.createElement('script');
+  script.setAttribute('data-code-images', '');
+  script.src = 'code-images.js';
+  try {
+    await withTimeout(new Promise<void>((resolve, reject) => {
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error('code-images.js did not load'));
+      document.head.append(script);
+    }), 30000, 'code-images.js');
+    if (holder.querySelector('canvas')) mark('done');
+    else mark('failed', 'code-images.js loaded but the example code was not drawn');
+  } catch (error) {
+    mark('failed', (error as Error).message);
+  }
 }
 
 // --- an engine: the pad in a hidden frame runs a statement and says what it printed ---
@@ -201,7 +213,7 @@ async function run() {
   for (const { check, error } of asked) {
     if (error) row(check.id, check.id)('failed', error);
     else if (check.id === 'files') await runFiles(check);
-    else if (check.id === 'image') runImage(check);
+    else if (check.id === 'image') await runImage(check);
     else await runEngine(check);
   }
   running = false;

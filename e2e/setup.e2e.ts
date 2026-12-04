@@ -30,6 +30,14 @@ test('the code image is drawn, and the example pad is on the page and has run', 
   await expect(pad.locator('#output')).toContainText('ok');
 });
 
+test('the code image check fails, saying so, when code-images.js cannot be loaded', async ({ page }) => {
+  await page.route('**/code-images.js', (route) => route.fulfill({ status: 404 }));
+  await page.goto('/setup.html?load=image');
+  await finished(page, 'failed');
+  await expect(check(page, 'image')).toContainText('code-images.js did not load');
+  await expect(page.locator('#problems li')).toContainText('did not pass: code-images.js did not load');
+});
+
 test('the example is left out when no check uses it', async ({ page }) => {
   await page.goto('/setup.html?load=worker');
   await finished(page);

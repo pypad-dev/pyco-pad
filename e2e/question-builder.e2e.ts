@@ -101,3 +101,17 @@ test('marks are kept as numbers, not text, as they are typed and when an older s
   await expect(page.locator('#toc-total')).toHaveText('Total: 5.5 marks across 3 questions'); // (3 + 1.5 + the default 1 for what is not a number)
   expect(await stored()).toEqual(['number:3', 'number:1.5', 'number:1']);
 });
+
+test('a question with the code image element is reported when the version cannot draw it', async ({ browser }) => {
+  const page = await open(browser);
+  await page.locator('#qpanel textarea').first().fill('What does this print?\n\n<div data-code-image="cHJpbnQoMSk">Code, shown as an image by the PycoPad script</div>');
+  await page.getByRole('button', { name: /Settings/ }).click();
+  await page.locator('#version').evaluate((select: HTMLSelectElement) => { select.add(new Option('v1.1.1', 'v1.1.1')); select.value = 'v1.1.1'; select.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#errors')).toContainText('the code image element needs PycoPad 1.2.0 or later');
+  await expect(page.locator('#toc-list li .bad')).toHaveAttribute('title', /code image element needs PycoPad 1\.2\.0/);
+  await page.getByRole('button', { name: /Settings/ }).click();
+  await page.locator('#version').evaluate((select: HTMLSelectElement) => { select.add(new Option('v1.2.0', 'v1.2.0')); select.value = 'v1.2.0'; select.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#errors')).not.toContainText('code image element');
+});

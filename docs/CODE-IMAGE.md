@@ -4,7 +4,7 @@ Shows code in a question as a picture, so a student cannot select or copy it. It
 
 ## Making one
 
-Open `https://pythoncodepad.com/v1.2/code-image` (any version folder from 1.2.0). It opens the pad with a Python helper loaded. Put the code between the triple quotes, press Run, and paste the first line of the output into the question text. A note under it says why the element needs no iframe or caching.
+Open `https://pythoncodepad.com/v1.2/code-image` (any version folder from 1.2.0). It opens the pad with a Python helper loaded. Put the code between the triple quotes, press Run, and paste the line of the option you want into the question text. The output gives both: **Option 1**, the element below (PycoPad 1.2.0 or later; a note under it says why it needs no iframe or caching), and **Option 2**, the iframe form (any version, see below).
 
 ```html
 <div data-code-image="Zm9yIHZhbCBpbiByYW5nZSg2KTo&amp;alt=A%20loop">Code, shown as an image by the PycoPad script</div>
@@ -14,9 +14,9 @@ The PycoPad script of the question (`pycopad-mdl-quiz.js`, from the same folder)
 
 For an exam, use an exact version (`/v1.2.0/`): the picture then never changes. `ALT` in the helper is read aloud by screen readers; empty, they hear only that it is code.
 
-## The older iframe form
+## The iframe form
 
-Versions before 1.2.0 made an `<iframe src=".../code-image#<payload>">`. That still works (the page `code-image#<payload>` is in every release) and the builder still accepts it, but it costs a request per image and an iframe can be blocked or stripped. Use the element for new questions.
+Versions before 1.2.0 made only an `<iframe src=".../code-image#<payload>">`; the helper still prints it as option 2, for a question that has to load an older version. The question builder warns when a question has the element and the version it loads is older than 1.2.0 (the element would show as the placeholder text). The iframe still works (the page `code-image#<payload>` is in every release) and the builder still accepts it, but it costs a request per image and an iframe can be blocked or stripped. Use the element for new questions.
 
 ## What the payload holds
 

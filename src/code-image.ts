@@ -6,7 +6,7 @@ import { starterCode } from './code-image/starter';
 const payload = readHash(location.hash);
 
 if (payload === null) {
-  location.replace('./#b=' + encode(starterCode()));
+  location.replace('./#b=' + encode(starterCode(new URL('code-image', location.href).href)));
 } else if (!payload.ok) {
   const message = document.getElementById('message') as HTMLElement;
   message.textContent = 'This code image cannot be read.';

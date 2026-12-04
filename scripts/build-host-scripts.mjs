@@ -10,7 +10,13 @@ export const HOST_SCRIPTS = {
   'pycopad.js': 'src/host/pycopad.ts',
   'embed.js': 'src/host/embed.ts',
   'setup.js': 'src/host/setup.ts',
+  // (draws the code images of a page; the quiz script loads it from its folder when a page has one)
+  'code-images.js': 'src/code-images-entry.ts',
 };
+
+// The global a script leaves for the page, where it has one (the quiz script reads window.PycoPadCodeImages); the others are not exported and get a made-up name
+const GLOBAL_NAMES = {
+  'code-images.js': 'PycoPadCodeImages',};
 
 export async function buildHostScripts({ outDir = 'public', minify = true } = {}) {
   for (const [file, entry] of Object.entries(HOST_SCRIPTS)) {
@@ -24,7 +30,7 @@ export async function buildHostScripts({ outDir = 'public', minify = true } = {}
         minify,
         target: 'es2019',
         // (a name is required for an IIFE; nothing is exported, so it is not used)
-        lib: { entry, formats: ['iife'], name: '__pycopad_' + file.replace(/\W/g, '_'), fileName: () => file },
+        lib: { entry, formats: ['iife'], name: GLOBAL_NAMES[file] ?? '__pycopad_' + file.replace(/\W/g, '_'), fileName: () => file },
       },
     });
   }

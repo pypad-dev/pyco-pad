@@ -29,7 +29,7 @@ It has to be in the course page itself. A browser stores a file for the page and
 | Check | What it does |
 |---|---|
 | `files` | fetches every file in the folder's `files.json`, then asks the browser for each from its own store |
-| `image` | draws an example code image (`print("ok")`), the same way a question's code images are drawn |
+| `image` | loads the folder's `code-images.js` as a script, as a course page does, and checks that it draws an example code image (`print("ok")`) |
 | `skulpt` | starts the Python engine on the page, in a frame of the pad, and runs a statement; that frame stays on the page as the example pad |
 | `worker` | the same with `kernel=worker` (docs/KERNEL.md): checks that the network and the browser allow a worker |
 

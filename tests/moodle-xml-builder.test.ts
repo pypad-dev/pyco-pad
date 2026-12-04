@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 const html = readFileSync(new URL('../public/moodle-xml-builder.html', import.meta.url), 'utf8');
 const block = html.slice(html.indexOf('// BEGIN-PURE'), html.indexOf('// END-PURE'));
 const lib = new Function(
-  `${block}; return { xmlEscape, cdata, mdToHtml, pycopadSnippet, startPageSnippet, validate, tagList, buildXml, cleanMarks, totalMarks, formatMarks, fileBase, padBase, splitPadSrc, versionChoices };`
+  `${block}; return { xmlEscape, cdata, mdToHtml, pycopadSnippet, startPageSnippet, validate, tagList, buildXml, versionHasCodeImages, cleanMarks, totalMarks, formatMarks, fileBase, padBase, splitPadSrc, versionChoices };`
 )() as any;
 
 const settings = { category: 'Week 1', tags: 'python', origin: 'https://pad.example/', strategy: 'default', format: 'monospaced' };
@@ -330,5 +330,35 @@ describe('marks are numbers', () => {
     expect(lib.cleanMarks(' 3 ')).toBe(3);
     expect(lib.cleanMarks(4)).toBe(4);
     for (const bad of ['', '  ', 'abc', null, undefined, true]) expect(lib.cleanMarks(bad)).toBeNaN();
+  });
+});
+
+describe('the code image element and the version it needs', () => {
+  const div = '<div data-code-image="Zm9yIHg">Code, shown as an image by the PycoPad script</div>';
+  const withVersion = (version: string | null) => ({ ...settings, origin: 'https://pad.example', version });
+  const list = { latest: 'v1.1.1' };
+
+  it('knows which versions draw it: 1.2.0 and later, not earlier ones or the original', () => {
+    for (const v of ['v1.2', 'v1.2.0', 'v1.2.0-rc.13', 'v1.3.1', 'v2.0']) expect(lib.versionHasCodeImages(v, list), v).toBe(true);
+    for (const v of ['v1.1', 'v1.1.1', 'v1.0.0', '']) expect(lib.versionHasCodeImages(v, list), v).toBe(false);
+  });
+  it('reads latest from the site\'s list, and says it cannot tell without it, or for a version it does not know', () => {
+    expect(lib.versionHasCodeImages('latest', { latest: 'v1.1.1' })).toBe(false);
+    expect(lib.versionHasCodeImages('latest', { latest: 'v1.2.0' })).toBe(true);
+    expect(lib.versionHasCodeImages('latest', null)).toBeNull();
+    expect(lib.versionHasCodeImages(null, list)).toBeNull();
+    expect(lib.versionHasCodeImages('next', list)).toBeNull();
+  });
+  it('reports a question with the element when the version is too old, and not otherwise', () => {
+    const problems = lib.validate([q({ content: div })], withVersion('v1.1.1'), list);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/^Question 1: the code image element needs PycoPad 1\.2\.0 or later, and this set loads v1\.1\.1\./);
+    expect(lib.validate([q({ content: div })], withVersion('v1.2.0-rc.13'), list)).toEqual([]);
+    expect(lib.validate([q({ content: div })], withVersion(null), list)).toEqual([]);
+    expect(lib.validate([q({ content: 'No image here' })], withVersion('v1.1.1'), list)).toEqual([]);
+    expect(lib.validate([q({ content: '<iframe src="https://pad.example/v1.1/code-image#abc"></iframe>' })], withVersion('v1.1.1'), list)).toEqual([]); // (the iframe form works in any version)
+  });
+  it('still validates with no settings, as before', () => {
+    expect(lib.validate([q({ content: div })])).toEqual([]);
   });
 });

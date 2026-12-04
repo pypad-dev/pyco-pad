@@ -12,7 +12,7 @@ export interface Check {
 
 export const CHECKS: readonly Check[] = [
   { id: 'files', label: 'Program files' },
-  { id: 'image', label: 'Code image' },
+  { id: 'image', label: 'Code image (code-images.js)' },
   { id: 'skulpt', label: 'Python engine', engine: '', show: true },
   { id: 'worker', label: 'Python engine in a worker', engine: 'kernel=worker' },
 ];

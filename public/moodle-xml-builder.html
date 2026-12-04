@@ -383,7 +383,19 @@ function questionText(q, settings, placeholder) {
   else if (html.indexOf('data-code-image=') >= 0) html += '\n<script src="' + htmlAttr(padBase(settings) + '/pycopad-mdl-quiz.js') + '"><' + '/script>';
   return html;
 }
-function validate(questions) {
+// Whether the version folder a question loads draws the code image element (<div data-code-image>, from 1.2.0): true, false, or null when it cannot be told
+// (no version chosen yet, or `latest` before the site's list has arrived). `latest` is what /versions.json says it is now; the site root is the original version.
+function versionHasCodeImages(version, versions) {
+  if (version == null) return null;
+  var v = String(version).trim().replace(/^\/+|\/+$/g, '');
+  if (v === 'latest') v = versions && typeof versions.latest === 'string' ? versions.latest : null;
+  if (v === null || v === undefined) return null;
+  if (v === '') return false;
+  var m = /^v(\d+)\.(\d+)/.exec(v);
+  if (!m) return null;
+  return +m[1] > 1 || +m[2] >= 2;
+}
+function validate(questions, settings, versions) {
   var problems = [], seen = {};
   questions.forEach(function (q, i) {
     var n = 'Question ' + (i + 1);
@@ -393,6 +405,9 @@ function validate(questions) {
     if (!(Number(q.marks) >= 0)) problems.push(n + ': marks must be a number, 0 or more.');
     if (!(parseInt(q.lines, 10) >= 1)) problems.push(n + ': answer size must be at least 1 line.');
     if (!q.content.trim()) problems.push(n + ': content is empty.');
+    if (settings && /data-code-image=/.test(q.content) && versionHasCodeImages(settings.version, versions) === false) {
+      problems.push(n + ': the code image element needs PycoPad 1.2.0 or later, and this set loads ' + (padBase(settings).split('/').pop() || 'the original version') + '. Choose a newer version in Settings, or use the iframe form of the code image.');
+    }
     var lo = parseInt(q.wmin, 10), hi = parseInt(q.wmax, 10);
     if (lo > 0 && hi > 0 && lo > hi) problems.push(n + ': minimum words is more than maximum words.');
   });
@@ -814,7 +829,7 @@ function fileBase(name) {
   /* --- sidebar --- */
   function problemIndexes() {
     var bad = {};
-    validate(state.questions).forEach(function (p) {
+    validate(state.questions, state.settings, versionsInfo).forEach(function (p) {
       var m = /^Question (\d+): (.*)$/.exec(p);
       if (m) (bad[+m[1] - 1] = bad[+m[1] - 1] || []).push(m[2]);   // (what is wrong with each question, for the "!" beside it)
     });
@@ -901,7 +916,7 @@ function fileBase(name) {
     save();
     var xml = buildXml(state.questions, state.settings);
     $('out').textContent = xml;
-    var problems = validate(state.questions);
+    var problems = validate(state.questions, state.settings, versionsInfo);
     $('errors').textContent = problems.join(' ');
     updateSnippet();
     renderToc();
@@ -995,6 +1010,7 @@ function fileBase(name) {
   });
   function syncSettings() { fillVersions(); SETTING_KEYS.forEach(function (k) { $(k).value = state.settings[k] == null ? '' : state.settings[k]; }); updateSnippet(); }
   var versionList = [];
+  var versionsInfo = null;   // what the site's /versions.json said, for `latest`
   function fillVersions() {
     var sel = $('version'), current = state.settings.version == null ? '' : state.settings.version;
     var names = versionList.slice();
@@ -1022,6 +1038,7 @@ function fileBase(name) {
     fetch(o + '/versions.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (list) {
       if (o !== versionsFrom) return;
       var v = versionChoices(list);
+      versionsInfo = list;
       versionList = v.choices;
       if (state.settings.version == null || state.settings.versionAuto) { state.settings.version = v.recommended; state.settings.versionAuto = true; changed(); updateAnswerBox(); }
       fillVersions(); updateSnippet();

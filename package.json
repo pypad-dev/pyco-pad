@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "npm run build:host && vite",
-    "build": "npm run build:host && tsc && vite build && vite build -c vite.code-images.config.ts",
+    "build": "npm run build:host && tsc && vite build",
     "preview": "vite preview",
     "postinstall": "cp node_modules/lms-widget-manager/dist/lms-widget-manager.iife.js public/ && mkdir -p public/vendor && cp node_modules/skulpt/dist/skulpt.min.js node_modules/skulpt/dist/skulpt-stdlib.js node_modules/lz-string/libs/lz-string.min.js public/vendor/ && node scripts/build-host-scripts.mjs",
     "test": "vitest run",

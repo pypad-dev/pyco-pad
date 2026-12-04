@@ -117,20 +117,37 @@ describe('the helper the pad opens with', () => {
     expect(code).toContain('for val in range(6)');
     expect(code.indexOf('print(code_image_html(CODE, ALT))')).toBeGreaterThan(0);
     expect(code.indexOf('has no iframe at all')).toBeGreaterThan(code.indexOf('print(code_image_html(CODE, ALT))'));
+    expect(code).toContain('print(code_image_iframe(CODE, ALT))');
   });
   // Run in real Python: what it prints must be an element the page reads back to the same code and description.
   const python = (source: string) => { try { return execFileSync('python3', ['-I', '-c', source], { encoding: 'utf8' }).trim(); } catch { return null; } };
-  const helperOutput = (code_: string, alt: string) => python(starterCode().replace(/print\(code_image_html\(CODE, ALT\)\)[\s\S]*$/, '') + `print(code_image_html(${JSON.stringify(code_)}, ${JSON.stringify(alt)}))`);
-  it('prints the element on a line of its own, then a blank line and the note', () => {
-    const out = python(starterCode());
+  const helperOutput = (code_: string, alt: string) => python(starterCode().replace(/print\("OPTION 1[\s\S]*$/, '') + `print(code_image_html(${JSON.stringify(code_)}, ${JSON.stringify(alt)}))`);
+  it('prints both options: the element and an iframe, each on a line of its own with a note under it', () => {
+    const out = python(starterCode('https://pad.example/v1.2/code-image'));
     if (out === null) return; // no python3 on this computer
     const lines = out.split('\n');
-    expect(lines[0]).toMatch(/^<div data-code-image="[^"]*">[^<]*<\/div>$/);
-    expect(lines[1]).toBe('');
+    expect(lines).toHaveLength(7);
+    expect(lines[0]).toContain('OPTION 1');
+    expect(lines[1]).toMatch(/^<div data-code-image="[^"]*">[^<]*<\/div>$/);
     expect(lines[2]).toContain('has no iframe at all');
     expect(lines[2]).toContain('code-images.js (about 3 kB, cached with the rest of the folder)');
     expect(lines[2]).toContain('There is no page request per image, so nothing needs caching.');
-    expect(lines).toHaveLength(3);
+    expect(lines[3]).toBe('');
+    expect(lines[4]).toContain('OPTION 2');
+    expect(lines[5]).toMatch(/^<iframe src="https:\/\/pad\.example\/v1\.2\/code-image#[^"]*" title="Code \(image\)" width="100%" height="\d+" style="border:0"><\/iframe>$/);
+    expect(lines[6]).toContain('the browser keeps one copy');
+  }, 30000);
+  it('makes an iframe whose address reads back to the same code and description, at the height the page draws', () => {
+    const cases: Array<[string, string]> = [['x = 1', ''], ['\nprint("h\u00e9llo \ud83d\ude00")\n\tif x:\n    y\n\n', 'A loop: "quoted" & <odd>'], ['a\nb\nc', 'one']];
+    for (const [source, alt] of cases) {
+      const out = python(starterCode('https://pad.example/v1.2/code-image').replace(/print\("OPTION 1[\s\S]*$/, '') + `print(code_image_iframe(${JSON.stringify(source)}, ${JSON.stringify(alt)}))`);
+      if (out === null) return;
+      const match = /^<iframe src="https:\/\/pad\.example\/v1\.2\/code-image#([^"]*)" title="Code \(image\)" width="100%" height="(\d+)" style="border:0"><\/iframe>$/.exec(out);
+      expect(match).not.toBeNull();
+      const payload = readPayload(match![1].replace(/&amp;/g, '&'));
+      expect(payload).toEqual({ ok: true, code: source.replace(/^\n+|\n+$/g, ''), alt });
+      expect(+match![2]).toBe(imageHeight(source.replace(/^\n+|\n+$/g, '').split('\n').length));
+    }
   }, 30000);
   it('makes an element that reads back to the same code and description', () => {
     const cases: Array<[string, string]> = [['x = 1', ''], ['\nprint("h\u00e9llo \ud83d\ude00")\n\tif x:\n    y\n\n', 'A loop: "quoted" & <odd>'], ['a', 'one']];
