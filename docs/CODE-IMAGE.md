@@ -4,7 +4,7 @@ Shows code in a question as a picture, so a student cannot select or copy it. It
 
 ## Making one
 
-Open `https://pythoncodepad.com/v1.2/code-image` (any version folder from 1.2.0). It opens the pad with a Python helper loaded. Put the code between the triple quotes, press Run, and paste the line from the output into the question text.
+Open `https://pythoncodepad.com/v1.2/code-image` (any version folder from 1.2.0). It opens the pad with a Python helper loaded. Put the code between the triple quotes, press Run, and paste the first line of the output into the question text. A note under it says why the element needs no iframe or caching.
 
 ```html
 <div data-code-image="Zm9yIHZhbCBpbiByYW5nZSg2KTo&amp;alt=A%20loop">Code, shown as an image by the PycoPad script</div>

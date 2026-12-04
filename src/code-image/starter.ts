@@ -50,5 +50,7 @@ def code_image_html(code, alt=""):
 
 
 print(code_image_html(CODE, ALT))
+print()
+print('<div data-code-image="..."> has no iframe at all. The quiz script loads code-images.js (about 3 kB, cached with the rest of the folder) and draws every image on the page itself. There is no page request per image, so nothing needs caching.')
 `;
 }

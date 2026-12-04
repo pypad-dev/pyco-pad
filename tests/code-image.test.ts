@@ -113,13 +113,25 @@ describe('the helper the pad opens with', () => {
     expect(code).not.toMatch(/import base64/);
     expect(code).toContain('def base64url(data)');
   });
-  it('has an example to try and ends by printing the element to paste', () => {
+  it('has an example to try and prints the element to paste, then a note that it needs no iframe', () => {
     expect(code).toContain('for val in range(6)');
-    expect(code.trimEnd().endsWith('print(code_image_html(CODE, ALT))')).toBe(true);
+    expect(code.indexOf('print(code_image_html(CODE, ALT))')).toBeGreaterThan(0);
+    expect(code.indexOf('has no iframe at all')).toBeGreaterThan(code.indexOf('print(code_image_html(CODE, ALT))'));
   });
   // Run in real Python: what it prints must be an element the page reads back to the same code and description.
   const python = (source: string) => { try { return execFileSync('python3', ['-I', '-c', source], { encoding: 'utf8' }).trim(); } catch { return null; } };
-  const helperOutput = (code_: string, alt: string) => python(starterCode().replace(/print\(code_image_html\(CODE, ALT\)\)\s*$/, '') + `print(code_image_html(${JSON.stringify(code_)}, ${JSON.stringify(alt)}))`);
+  const helperOutput = (code_: string, alt: string) => python(starterCode().replace(/print\(code_image_html\(CODE, ALT\)\)[\s\S]*$/, '') + `print(code_image_html(${JSON.stringify(code_)}, ${JSON.stringify(alt)}))`);
+  it('prints the element on a line of its own, then a blank line and the note', () => {
+    const out = python(starterCode());
+    if (out === null) return; // no python3 on this computer
+    const lines = out.split('\n');
+    expect(lines[0]).toMatch(/^<div data-code-image="[^"]*">[^<]*<\/div>$/);
+    expect(lines[1]).toBe('');
+    expect(lines[2]).toContain('has no iframe at all');
+    expect(lines[2]).toContain('code-images.js (about 3 kB, cached with the rest of the folder)');
+    expect(lines[2]).toContain('There is no page request per image, so nothing needs caching.');
+    expect(lines).toHaveLength(3);
+  }, 30000);
   it('makes an element that reads back to the same code and description', () => {
     const cases: Array<[string, string]> = [['x = 1', ''], ['\nprint("h\u00e9llo \ud83d\ude00")\n\tif x:\n    y\n\n', 'A loop: "quoted" & <odd>'], ['a', 'one']];
     for (const [source, alt] of cases) {
