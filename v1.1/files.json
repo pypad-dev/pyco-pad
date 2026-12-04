@@ -1,0 +1,113 @@
+{
+  "version": "1.1.1",
+  "files": [
+    {
+      "path": "CodepadQuestionBuilder.html",
+      "bytes": 62751
+    },
+    {
+      "path": "android-chrome-192x192.png",
+      "bytes": 9374
+    },
+    {
+      "path": "android-chrome-512x512.png",
+      "bytes": 28972
+    },
+    {
+      "path": "apple-touch-icon.png",
+      "bytes": 8683
+    },
+    {
+      "path": "assets/codeImage-D92-nfCi.js",
+      "bytes": 3352
+    },
+    {
+      "path": "assets/format-BgYY1c_L.js",
+      "bytes": 2866
+    },
+    {
+      "path": "assets/main-B27al1eZ.js",
+      "bytes": 23571
+    },
+    {
+      "path": "assets/main-vchi7Sct.css",
+      "bytes": 11800
+    },
+    {
+      "path": "code-image.html",
+      "bytes": 648
+    },
+    {
+      "path": "demo-decorator.html",
+      "bytes": 2362
+    },
+    {
+      "path": "demo-pycopad.html",
+      "bytes": 819
+    },
+    {
+      "path": "embed.js",
+      "bytes": 890
+    },
+    {
+      "path": "favicon-16x16.png",
+      "bytes": 800
+    },
+    {
+      "path": "favicon-32x32.png",
+      "bytes": 1664
+    },
+    {
+      "path": "favicon.svg",
+      "bytes": 366
+    },
+    {
+      "path": "index.html",
+      "bytes": 7481
+    },
+    {
+      "path": "lms-toggle-plugin.js",
+      "bytes": 15996
+    },
+    {
+      "path": "lms-widget-manager.iife.js",
+      "bytes": 28704
+    },
+    {
+      "path": "moodle-pre-decorator.js",
+      "bytes": 8426
+    },
+    {
+      "path": "moodle-xml-builder.html",
+      "bytes": 62751
+    },
+    {
+      "path": "pycopad-mdl-quiz.js",
+      "bytes": 14878
+    },
+    {
+      "path": "pycopad.js",
+      "bytes": 3811
+    },
+    {
+      "path": "skuplt/skulpt-stdlib.js",
+      "bytes": 407300
+    },
+    {
+      "path": "skuplt/skulpt.js",
+      "bytes": 1234903
+    },
+    {
+      "path": "vendor/lz-string.min.js",
+      "bytes": 4814
+    },
+    {
+      "path": "vendor/skulpt-stdlib.js",
+      "bytes": 407300
+    },
+    {
+      "path": "vendor/skulpt.min.js",
+      "bytes": 559460
+    }
+  ]
+}
