@@ -49,8 +49,9 @@ if (window.self !== window.top) document.body.classList.add('is-embedded');
 document.getElementById('safe-mode-container')!.style.display = isSafeModeVisible ? 'flex' : 'none';
 
 setupCodeFromAddress(editor);
-setupShare(editor, isSyncEnabled);
-setupEditMenu(editor, undefined, setupFileBar(editor, filesOn));
+const fileBar = setupFileBar(editor, filesOn);
+setupShare(editor, isSyncEnabled, () => fileBar?.name() ?? null);
+setupEditMenu(editor, undefined, fileBar);
 setupNoticeClose();
 
 const frameHeight = setupFrameHeight(targetRows);

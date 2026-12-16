@@ -45,4 +45,8 @@ describe('shareHash', () => {
     expect(shareHash('NEW', null, '#files=true&theme=hc&layout=code&c=OLD')).toBe('files=true&c=NEW');
     expect(shareHash('NEW', { theme: 'dark', layout: 'side' }, '#b=OLD&rows=8')).toBe('rows=8&theme=dark&layout=side&c=NEW');
   });
+  it('carries the file\'s name, in place of any name or src already there', () => {
+    expect(shareHash('C', null, '#files=true&name=old.py&src=https://x.test/a.py', 'my game.py')).toBe('files=true&name=my%20game.py&c=C');
+    expect(shareHash('C', null, '', null)).toBe('c=C');
+  });
 });

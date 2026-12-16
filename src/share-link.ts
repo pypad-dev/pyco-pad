@@ -39,7 +39,7 @@ export function setupCodeFromAddress(editor: Pick<CodeEditor, 'setValue'>) {
 }
 
 // The Share button: copies a link that holds the code. Not offered when there is an answer box to save into (the code belongs to the question, not to a link).
-export function setupShare(editor: Pick<CodeEditor, 'getValue'>, hidden: boolean) {
+export function setupShare(editor: Pick<CodeEditor, 'getValue'>, hidden: boolean, fileName: () => string | null = () => null) {
   const button = document.getElementById('btn-share');
   if (!button) return;
   if (hidden) { button.style.display = 'none'; return; }
@@ -47,7 +47,7 @@ export function setupShare(editor: Pick<CodeEditor, 'getValue'>, hidden: boolean
     if (typeof LZString === 'undefined') return;
     const url = new URL(window.location.href);
     const look = readShareLook() ? { theme: currentTheme(), layout: document.documentElement.dataset.layout ?? 'side' } : null;
-    url.hash = shareHash(LZString.compressToEncodedURIComponent(editor.getValue()), look);
+    url.hash = shareHash(LZString.compressToEncodedURIComponent(editor.getValue()), look, window.location.hash, fileName());
     // Said in the notice line under the toolbar, which is announced to screen readers and can be dismissed (the button itself does not change, so the toolbar does not shift)
     navigator.clipboard.writeText(url.href).then(
       () => showNotice('Shareable URL copied to clipboard.'),

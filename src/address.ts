@@ -28,9 +28,10 @@ export function readAddress(search: string = window.location.search, hash: strin
   return { options, code };
 }
 
-/** The part after `#` that Share copies: the options already there (`files=true`, …) kept, the code, and the look if Settings says to share it. */
-export function shareHash(code: string, look: { theme: string; layout: string } | null, hash: string = window.location.hash): string {
-  const parts = hash.replace(/^#/, '').split('&').filter((part) => part && !/^(b|c|theme|layout)=/.test(part));
+/** The part after `#` that Share copies: the options already there (`files=true`, …) kept, the file's name if it has one, the code, and the look if Settings says to share it. */
+export function shareHash(code: string, look: { theme: string; layout: string } | null, hash: string = window.location.hash, name: string | null = null): string {
+  const parts = hash.replace(/^#/, '').split('&').filter((part) => part && !/^(b|c|theme|layout|name|src)=/.test(part)); // (the code is in the link now, so `src=` is not needed; the name is the file's now)
+  if (name) parts.push('name=' + encodeURIComponent(name));
   if (look) parts.push('theme=' + look.theme, 'layout=' + look.layout);
   parts.push('c=' + code);
   return parts.join('&');

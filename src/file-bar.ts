@@ -1,19 +1,23 @@
 import type { CodeEditor } from './code-editor';
 import type { FileActions } from './edit-menu';
 import { makeDialog } from './dialog';
-import { cleanName, DEFAULT_NAME, nameSuffix, refuseFile, textOfFile } from './files';
+import { cleanName, DEFAULT_NAME, MAX_BYTES, nameSuffix, refuseFile, textOfFile } from './files';
+import { readAddress } from './address';
 import { showNotice } from './notice';
 import { platformOf, shortcutLabel } from './shortcuts';
 
 // The CODE bar above the editor (docs/PROTOCOL.md, `files`): a name for the file (a quiet "untitled" until one is given) and a download button. The code lives in the browser,
 // so there is no saved or unsaved: Download makes a copy as a file (the first time, with no name given, it asks for one, and keeps it), and Open (the menu, Ctrl+O, or a file dropped on the page) puts a
 // .py or .txt file in the editor. Opening or New over code that has changed since it was opened or downloaded asks first. Nothing here runs where the bar is off (files.ts),
-// so a Moodle answer box cannot be replaced.
+// so a Moodle answer box cannot be replaced. A link can also start the file: `name=` gives it a name, and `src=` a web address to fetch the code from (docs/PROTOCOL.md).
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-/** Switches the CODE bar on, and gives the hamburger menu what its file items do. Null when the bar is off. */
-export function setupFileBar(editor: Pick<CodeEditor, 'getValue' | 'setValue' | 'isReadOnly'>, enabled: boolean): FileActions | null {
+/** What the hamburger menu's file items do, and the name the file has now (null until it has one: Share puts it in the link). */
+export type FileBar = FileActions & { name: () => string | null };
+
+/** Switches the CODE bar on. Null when the bar is off. */
+export function setupFileBar(editor: Pick<CodeEditor, 'getValue' | 'setValue' | 'isReadOnly'>, enabled: boolean): FileBar | null {
   if (!enabled) return null;
   const platform = platformOf();
 
@@ -206,7 +210,45 @@ export function setupFileBar(editor: Pick<CodeEditor, 'getValue' | 'setValue' | 
     })();
   }, true);
 
+  // --- how a link starts the file: `name=` its name, `src=` the web address of its code (unless the link holds the code itself, which Share's links do) ---
+  async function loadFromAddress(src: string, asked: string | null) {
+    let url: URL;
+    let last = '';
+    try {
+      url = new URL(src);
+      if (!/^https?:$/.test(url.protocol)) throw new Error('not a web address');
+      last = decodeURIComponent(url.pathname.split('/').pop() ?? '');
+    } catch {
+      showNotice('That is not a web address for the code.');
+      return;
+    }
+    const label = asked ?? (last || 'the file');
+    try {
+      // (no cookies and no referrer: this fetches public text, nothing of the reader's)
+      const response = await fetch(url.href, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+      if (!response.ok) throw new Error(String(response.status));
+      const raw = await response.text();
+      if (raw.length > MAX_BYTES) { showNotice(`Could not load ${label}: it is too big to open here.`); return; }
+      const text = textOfFile(raw);
+      if (text === null) { showNotice(`Could not load ${label}: it does not look like a text file.`); return; }
+      if (editor.getValue() !== synced) return; // (the reader has started typing: not theirs to replace)
+      editor.setValue(text);
+      synced = text;
+      name = asked ?? (last.trim() ? cleanName(last) : null);
+      render();
+    } catch {
+      showNotice(`Could not load ${label}.`);
+    }
+  }
+
+  const start = readAddress();
+  const askedName = start.options.get('name')?.trim() ? cleanName(start.options.get('name')!) : null;
+  if (start.code) synced = editor.getValue(); // (code in the link is where the file starts: the first Open or New does not ask about it)
+  name = askedName;
+  const src = start.options.get('src');
+  if (src && !start.code) void loadFromAddress(src, askedName);
+
   bar.hidden = false;
   render();
-  return { newFile: () => void newFile(), open: () => void open(), save: () => void save(), saveAs: () => void downloadAs() };
+  return { newFile: () => void newFile(), open: () => void open(), save: () => void save(), saveAs: () => void downloadAs(), name: () => name };
 }
