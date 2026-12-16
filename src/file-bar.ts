@@ -17,7 +17,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 export type FileBar = FileActions & { name: () => string | null };
 
 /** Switches the CODE bar on. Null when the bar is off. */
-export function setupFileBar(editor: Pick<CodeEditor, 'getValue' | 'setValue' | 'isReadOnly'>, enabled: boolean): FileBar | null {
+export function setupFileBar(editor: Pick<CodeEditor, 'getValue' | 'setValue' | 'isReadOnly'>, enabled: boolean, resetOutput: () => void = () => {}): FileBar | null {
   if (!enabled) return null;
   const platform = platformOf();
 
@@ -70,6 +70,13 @@ export function setupFileBar(editor: Pick<CodeEditor, 'getValue' | 'setValue' | 
     nameDialog.open();
     nameInput.setSelectionRange(0, initial.lastIndexOf('.') > 0 ? initial.lastIndexOf('.') : initial.length);
   });
+
+  // Reset all asks first (the output goes too, and there is no way back), offering to download the code before it goes.
+  let pendingReset: ((answer: 'cancel' | 'reset' | 'download') => void) | null = null;
+  const resetBox = $('reset-dialog');
+  const resetDialog = makeDialog(resetBox, () => resetBox.querySelector<HTMLElement>('[data-close].btn-sm')!, () => returnTo, () => { const resolve = pendingReset; pendingReset = null; resolve?.('cancel'); });
+  resetBox.querySelectorAll<HTMLElement>('[data-answer]').forEach((button) =>
+    button.addEventListener('click', () => { const resolve = pendingReset; pendingReset = null; resolve?.(button.dataset.answer as 'reset' | 'download'); resetDialog.close(); }));
 
   /** Whether the code in the editor may be replaced: it is as it was when last opened or downloaded, or the person says to replace it (or to download it first). */
   async function mayReplace(): Promise<boolean> {
@@ -133,6 +140,19 @@ export function setupFileBar(editor: Pick<CodeEditor, 'getValue' | 'setValue' | 
     input.click(); // (load runs on its change)
   }
   input.addEventListener('change', () => { const file = input.files?.[0]; if (file) void load(file); });
+
+  async function resetAll() {
+    if (locked()) return;
+    returnTo = document.activeElement as HTMLElement;
+    const chosen = await new Promise<'cancel' | 'reset' | 'download'>((resolve) => { pendingReset = resolve; resetDialog.open(); });
+    if (chosen === 'cancel') return;
+    if (chosen === 'download' && !(await save())) return; // (the name box was cancelled: nothing is reset)
+    editor.setValue('');
+    synced = '';
+    name = null;
+    resetOutput();
+    render();
+  }
 
   async function newFile() {
     if (locked() || !(await mayReplace())) return;
@@ -250,5 +270,5 @@ export function setupFileBar(editor: Pick<CodeEditor, 'getValue' | 'setValue' | 
 
   bar.hidden = false;
   render();
-  return { newFile: () => void newFile(), open: () => void open(), save: () => void save(), saveAs: () => void downloadAs(), name: () => name };
+  return { newFile: () => void newFile(), open: () => void open(), save: () => void save(), saveAs: () => void downloadAs(), reset: () => void resetAll(), name: () => name };
 }

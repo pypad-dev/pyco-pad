@@ -209,7 +209,7 @@ describe('the order of the menu', () => {
 describe('the file items', () => {
   const withFiles = () => {
     document.body.innerHTML = MARKUP;
-    const files = { newFile: vi.fn(), open: vi.fn(), save: vi.fn(), saveAs: vi.fn() };
+    const files = { newFile: vi.fn(), open: vi.fn(), save: vi.fn(), saveAs: vi.fn(), reset: vi.fn() };
     setupEditMenu({ isReadOnly: false, applyTool: vi.fn(), command: vi.fn(() => true), pasteFromClipboard: vi.fn(() => Promise.resolve(true)) }, 'other', files);
     return files;
   };
@@ -220,13 +220,13 @@ describe('the file items', () => {
   });
   it('are the first items where it is on, with their shortcuts, and are in the shortcuts list', () => {
     withFiles();
-    expect(items().slice(0, 4).map((i) => i.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['New file', 'Open file… Ctrl+O', 'Download Ctrl+S', 'Download as… Ctrl+Shift+S']);
+    expect(items().slice(0, 5).map((i) => i.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['New file', 'Open file… Ctrl+O', 'Download Ctrl+S', 'Download as… Ctrl+Shift+S', 'Reset all…']);
     expect($('shortcuts-table').textContent).toMatch(/Open a file/);
     expect($('shortcuts-table').textContent).toMatch(/Download under a name/);
   });
   it('each do their own action', () => {
     const files = withFiles();
-    for (const [label, action] of [['New file', files.newFile], ['Open file', files.open], ['Download as', files.saveAs]] as const) {
+    for (const [label, action] of [['New file', files.newFile], ['Open file', files.open], ['Download as', files.saveAs], ['Reset all', files.reset]] as const) {
       $('btn-edit-menu').click();
       item(label).click();
       expect(action).toHaveBeenCalledTimes(1);

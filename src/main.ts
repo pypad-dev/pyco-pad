@@ -49,7 +49,7 @@ if (window.self !== window.top) document.body.classList.add('is-embedded');
 document.getElementById('safe-mode-container')!.style.display = isSafeModeVisible ? 'flex' : 'none';
 
 setupCodeFromAddress(editor);
-const fileBar = setupFileBar(editor, filesOn);
+const fileBar = setupFileBar(editor, filesOn, () => runner.reset());
 setupShare(editor, isSyncEnabled, () => fileBar?.name() ?? null);
 setupEditMenu(editor, undefined, fileBar);
 setupNoticeClose();

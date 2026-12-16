@@ -1,4 +1,1 @@
-<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>
-    <text x='50' y='40' font-family="Space Mono" font-size='75' font-weight='bold' letter-spacing='2' fill='#3A7CB8' text-anchor='middle'>py</text>
-    <text x='50' y='100' font-family="Space Mono" font-size='75' font-weight='bold' letter-spacing='2' fill='#E09600' text-anchor='middle'>co</text>
-</svg>
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='#1e1e1e'/><polyline points='24,30 47,50 24,70' fill='none' stroke='#6aaae0' stroke-width='10' stroke-linecap='round' stroke-linejoin='round'/><line x1='55' y1='72' x2='79' y2='72' stroke='#E3BE3A' stroke-width='10' stroke-linecap='round'/></svg>

@@ -16,6 +16,7 @@ export interface FileActions {
   open(): void;
   save(): void;
   saveAs(): void;
+  reset(): void;
 }
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
@@ -75,6 +76,7 @@ export function setupEditMenu(editor: MenuEditor, platform: Platform = platformO
       case 'open': files?.open(); break;
       case 'save': files?.save(); break;
       case 'saveAs': files?.saveAs(); break;
+      case 'reset': files?.reset(); break;
       case 'settings': $('btn-config').click(); break;
       case 'shortcuts': shortcutsDialog.open(); break;
     }

@@ -320,6 +320,47 @@ for (const editor of ['textarea', 'cm6'] as const) {
         await openViaMenu(page);
         await expect(page.locator('#file-confirm')).toBeHidden();
       });
+      test('Reset all asks first, and then clears the code, the output and the name', async ({ page }) => {
+        await visit(page);
+        await page.keyboard.type('print("hi")');
+        await nameButton(page).click();
+        await page.keyboard.type('mine');
+        await page.keyboard.press('Enter');
+        await page.getByRole('button', { name: /Run/ }).first().click();
+        await expect(page.locator('#output')).toContainText('hi');
+        await page.locator('#btn-edit-menu').click();
+        await page.getByRole('menuitem', { name: /^Reset all/ }).click();
+        await expect(page.locator('#reset-dialog')).toBeVisible();
+        await expect(page.locator('#reset-title')).toHaveText('Reset everything?');
+        await page.locator('#reset-dialog').getByRole('button', { name: 'Reset all' }).click();
+        await expect.poll(() => code(page)).toBe('');
+        await expect(page.locator('#output')).not.toContainText('hi');
+        await expect(nameText(page)).toHaveText('untitled');
+      });
+      test('Reset all does nothing when cancelled, with Cancel or Escape', async ({ page }) => {
+        await visit(page);
+        await page.keyboard.type('keep me');
+        for (const how of ['button', 'escape']) {
+          await page.locator('#btn-edit-menu').click();
+          await page.getByRole('menuitem', { name: /^Reset all/ }).click();
+          if (how === 'button') await page.locator('#reset-dialog .dialog-buttons').getByRole('button', { name: 'Cancel' }).click();
+          else await page.keyboard.press('Escape');
+          await expect(page.locator('#reset-dialog')).toBeHidden();
+          expect(await code(page)).toBe('keep me');
+        }
+      });
+      test('Reset all with Download first saves the code under a name, and then clears everything', async ({ page }) => {
+        await visit(page);
+        await page.keyboard.type('x = 9');
+        await page.locator('#btn-edit-menu').click();
+        await page.getByRole('menuitem', { name: /^Reset all/ }).click();
+        await page.locator('#reset-dialog').getByRole('button', { name: 'Download first' }).click();
+        await expect(page.locator('#file-name-dialog')).toBeVisible(); // (no name yet: it asks)
+        const saved = await downloaded(page, () => page.keyboard.press('Enter'));
+        expect(saved).toEqual({ name: 'untitled.py', text: 'x = 9' });
+        await expect.poll(() => code(page)).toBe('');
+        await expect(nameText(page)).toHaveText('untitled');
+      });
       test('New file asks first when the code has changed, and then empties the pad and the name', async ({ page }) => {
         await visit(page);
         await page.keyboard.type('x = 1');

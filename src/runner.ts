@@ -78,6 +78,17 @@ export class Runner {
     this.kernel.stop();
   }
 
+  /** Ends any run (where the engine can be stopped) and clears the output, without a "stopped" line: Reset all. */
+  public reset() {
+    this.runId++; // (the run that is going on, if any, no longer shows anything)
+    if (this.running && this.kernel.canStop) this.kernel.stop();
+    this.view.cancel();
+    this.view.clear();
+    this.terminated = false;
+    this.stopRequested = false;
+    if (this.running) this.setRunning(false);
+  }
+
   public runCode(code: string) {
     // Where a run can be stopped, Run is Stop while one goes on, so a second Run is not asked. Where it cannot (on the page), a new Run takes over from the one before.
     if (this.running && this.kernel.canStop) return;

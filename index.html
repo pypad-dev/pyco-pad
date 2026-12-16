@@ -41,6 +41,7 @@
             <button type="button" role="menuitem" data-action="open" data-readonly-ok>Open file&hellip; <kbd data-shortcut="open"></kbd></button>
             <button type="button" role="menuitem" data-action="save" data-readonly-ok>Download <kbd data-shortcut="save"></kbd></button>
             <button type="button" role="menuitem" data-action="saveAs" data-readonly-ok>Download as&hellip; <kbd data-shortcut="saveAs"></kbd></button>
+            <button type="button" role="menuitem" data-action="reset" data-readonly-ok>Reset all&hellip;</button>
             <hr role="separator">
           </div>
           <button type="button" role="menuitem" data-tool="indent">Indent <kbd data-shortcut="indent"></kbd></button>
@@ -59,9 +60,7 @@
           <button type="button" role="menuitem" data-command="selectAll" data-readonly-ok>Select all <kbd data-shortcut="selectAll"></kbd></button>
         </div>
       </div>
-      <a href="./#c=MQ18ZXTwFD2AAgAoE8AuALA9gOyQGEcATAUwAcBDEpALiXIDcyAbHCs2gIzVSwCWrJABkyAdwEBnBEgAUSSdiTYySLGwpIcAMyQBxHDgDmrNfrIBbAXgFIAlLNlSArseNkpGAfilIqeLQ6AgAenio4DBTiZpJSAALGllRCAHQAxjiWCLIUAE44AFZk6RhI1B4MWBgYFFJ0APQNxgLYLtwZWQ0UblisLt1omQC01CQ5yLBT0zMgQA" class="main-title pyco-logo" target="_blank" rel="noopener noreferrer" title="python codepad" aria-label="pythoncodepad">
-        <span class="pyco-gt">&gt;</span><span class="pyco-logo-py">python</span><span class="pyco-logo-pad">codepad</span><span class="pyco-us">_</span>
-      </a>
+      <span class="main-title pyco-logo" role="img" aria-label="pythoncodepad"><span class="pyco-gt">&gt;</span><span class="pyco-logo-py">python</span><span class="pyco-logo-pad">codepad</span><span class="pyco-us">_</span></span>
       <span id="sync-status" role="status"></span>
     </div>
     <div class="toolbar-actions">
@@ -225,6 +224,24 @@
           <button type="button" class="btn-sm" data-close>Cancel</button>
           <button type="button" class="btn-sm" data-answer="replace">Replace</button>
           <button type="button" class="btn-sm btn-primary" data-answer="download">Download first</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reset all: the code, the output and the file's name, after asking -->
+  <div id="reset-dialog" class="modal-overlay" style="display: none;">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="reset-title">
+      <div class="modal-header">
+        <h3 id="reset-title">Reset everything?</h3>
+        <button type="button" class="btn-close" data-close aria-label="Cancel">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="dialog-text">This clears the code and the output and takes the name off the file. It can't be undone.</p>
+        <div class="dialog-buttons">
+          <button type="button" class="btn-sm" data-close>Cancel</button>
+          <button type="button" class="btn-sm" data-answer="download">Download first</button>
+          <button type="button" class="btn-sm btn-primary" data-answer="reset">Reset all</button>
         </div>
       </div>
     </div>
