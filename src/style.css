@@ -393,6 +393,60 @@ body.is-embedded .container {
 }
 .panel-controls .btn-sm:hover { background-color: var(--btn-bg-hover); }
 
+/* --- The CODE bar (file-bar.ts): the file's name, and open and save, in the same header as OUTPUT --- */
+#editor-wrapper { position: relative; }
+#code-bar[hidden] { display: none; }
+#code-bar > span:first-child { min-width: 0; max-width: 100%; gap: 7px; } /* a long name is cut with an ellipsis, and in a narrow panel Open and Save go on a line of their own, as Clear and Close do */
+.file-name {
+  font-family: var(--font-code);
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 1.02em;
+  color: var(--text-main);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  padding: 0 4px;
+  height: 24px; /* as tall as Clear and Close: a target of at least 24px */
+  max-width: 100%;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.file-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-name.is-placeholder { color: color-mix(in srgb, var(--text-main) 70%, var(--bg-header)); font-style: italic; } /* dimmer than a name and slanted like the editor's hint; as dim as it can be and still reach 4.5:1 in the light theme */
+.file-name:hover, .file-name.is-placeholder:hover { background-color: var(--btn-bg-hover); color: var(--text-main); }
+.file-pencil { flex: none; opacity: 0; }
+.file-name:hover .file-pencil, .file-name:focus-visible .file-pencil { opacity: 0.8; }
+.file-name-edit { display: inline-flex; align-items: center; height: 20px; max-width: 100%; box-sizing: border-box; padding: 0 4px; background: var(--bg-main); border: 1px solid var(--btn-primary); border-radius: 3px; font-family: var(--font-code); text-transform: none; letter-spacing: 0; font-size: 1.02em; color: var(--text-main); }
+.file-name-edit input { font: inherit; color: inherit; background: transparent; border: none; outline: none; padding: 0; min-width: 0; }
+.file-name-ghost { color: var(--text-header); }
+.file-icon { display: inline-flex; align-items: center; justify-content: center; }
+.file-icon svg { display: block; }
+.file-icon:focus-visible, .file-name:focus-visible { outline: 2px solid var(--focus-line); outline-offset: -2px; }
+#drop-overlay {
+  position: absolute;
+  inset: 6px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--btn-primary);
+  border-radius: 6px;
+  background: rgba(14, 99, 156, 0.35);
+  color: #fff;
+  pointer-events: none;
+}
+#drop-overlay[hidden] { display: none; }
+.theme-light #drop-overlay { color: #00395c; background: rgba(0, 122, 204, 0.22); }
+.dialog-text { margin: 0; line-height: 1.4; }
+.dialog-input { font-family: var(--font-code); font-size: 1em; padding: 3px 6px; color: var(--text-main); background: var(--bg-panel); border: 1px solid var(--btn-primary); border-radius: 3px; }
+.dialog-buttons { display: flex; justify-content: flex-end; gap: 6px; }
+.dialog-buttons .btn-sm { height: 24px; }
+.dialog-buttons .btn-primary { background-color: var(--btn-primary); color: #fff; border-color: transparent; }
+.dialog-buttons .btn-primary:hover { background-color: var(--btn-primary-hover); }
+
 #custom-editor-container {
   display: flex;
   flex-grow: 1;

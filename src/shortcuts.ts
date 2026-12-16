@@ -31,9 +31,15 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'indent', name: 'Indent (the lines selected, or four spaces)', mac: 'Tab', other: 'Tab' },
   { id: 'dedent', name: 'De-indent', mac: '⇧Tab', other: 'Shift+Tab' },
   { id: 'toggleComment', name: 'Toggle comment', mac: '⌘/', other: 'Ctrl+/' },
+  { id: 'open', name: 'Open a file', mac: '⌘O', other: 'Ctrl+O' },
+  { id: 'save', name: 'Download the code as a file', mac: '⌘S', other: 'Ctrl+S' },
+  { id: 'saveAs', name: 'Download under a name you give', mac: '⇧⌘S', other: 'Ctrl+Shift+S' },
   { id: 'run', name: 'Run the code', mac: '⌘↵ or ⇧↵', other: 'Ctrl+Enter or Shift+Enter' },
   { id: 'leave', name: 'Leave the editor (keyboard users)', mac: 'Esc, then Tab or ⇧Tab', other: 'Esc, then Tab or Shift+Tab' },
 ];
+
+/** The shortcuts that only mean something where the CODE bar is on (files.ts). */
+export const FILE_SHORTCUTS = ['open', 'save', 'saveAs'];
 
 export function shortcutLabel(id: string, platform: Platform = platformOf()): string {
   const shortcut = SHORTCUTS.find((s) => s.id === id);

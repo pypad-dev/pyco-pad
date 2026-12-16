@@ -45,7 +45,7 @@ describe('accessible names', () => {
     const menuItems = [...list.querySelectorAll('[role=menuitem]')] as HTMLElement[];
     expect(menuItems.filter((i) => i.dataset.tool).map((i) => i.dataset.tool)).toEqual(['indent', 'dedent', 'toggleComment']);
     expect(menuItems.filter((i) => i.dataset.command).map((i) => i.dataset.command)).toEqual(['undo', 'redo', 'cut', 'copy', 'selectAll']);
-    expect(menuItems.filter((i) => i.dataset.action).map((i) => i.dataset.action)).toEqual(['settings', 'shortcuts', 'paste']);
+    expect(menuItems.filter((i) => i.dataset.action).map((i) => i.dataset.action)).toEqual(['new', 'open', 'save', 'saveAs', 'settings', 'shortcuts', 'paste']); // (the first four are the file items, which are taken out where the CODE bar is off)
     for (const item of menuItems) expect(item.getAttribute('type'), item.textContent!).toBe('button');
     for (const separator of list.querySelectorAll('hr')) expect(separator.getAttribute('role')).toBe('separator');
     expect(button.compareDocumentPosition(html.querySelector('.pyco-logo')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // before the logo

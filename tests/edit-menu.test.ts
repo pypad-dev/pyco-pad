@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupEditMenu } from '../src/edit-menu';
-import { SHORTCUTS } from '../src/shortcuts';
+import { FILE_SHORTCUTS, SHORTCUTS } from '../src/shortcuts';
 
 // The menu, the notice and the dialogs as index.html has them, so the tests cannot drift from the markup.
 const page = new DOMParser().parseFromString(readFileSync('index.html', 'utf8'), 'text/html');
@@ -153,7 +153,7 @@ describe('the keyboard shortcuts list', () => {
     $('btn-edit-menu').click();
     item('Keyboard shortcuts').click();
     const rows = Array.from(document.querySelectorAll('#shortcuts-table tr'));
-    expect(rows).toHaveLength(SHORTCUTS.length);
+    expect(rows).toHaveLength(SHORTCUTS.length - FILE_SHORTCUTS.length); // (the file ones are listed only where the CODE bar is on)
     expect(rows.find((r) => r.textContent!.startsWith('Paste'))!.textContent).toBe('Paste⌘V');
     expect($('shortcuts-dialog').style.display).toBe('flex');
   });
@@ -205,3 +205,34 @@ describe('the order of the menu', () => {
   });
 });
 
+
+describe('the file items', () => {
+  const withFiles = () => {
+    document.body.innerHTML = MARKUP;
+    const files = { newFile: vi.fn(), open: vi.fn(), save: vi.fn(), saveAs: vi.fn() };
+    setupEditMenu({ isReadOnly: false, applyTool: vi.fn(), command: vi.fn(() => true), pasteFromClipboard: vi.fn(() => Promise.resolve(true)) }, 'other', files);
+    return files;
+  };
+  it('are not in the menu, or the shortcuts list, where the CODE bar is off', () => {
+    expect(document.getElementById('file-menu-items')).toBeNull();
+    expect(items().some((i) => /Open file|Download/.test(i.textContent!))).toBe(false);
+    expect($('shortcuts-table').textContent).not.toMatch(/Open a file|Download the code/);
+  });
+  it('are the first items where it is on, with their shortcuts, and are in the shortcuts list', () => {
+    withFiles();
+    expect(items().slice(0, 4).map((i) => i.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['New file', 'Open file… Ctrl+O', 'Download Ctrl+S', 'Download as… Ctrl+Shift+S']);
+    expect($('shortcuts-table').textContent).toMatch(/Open a file/);
+    expect($('shortcuts-table').textContent).toMatch(/Download under a name/);
+  });
+  it('each do their own action', () => {
+    const files = withFiles();
+    for (const [label, action] of [['New file', files.newFile], ['Open file', files.open], ['Download as', files.saveAs]] as const) {
+      $('btn-edit-menu').click();
+      item(label).click();
+      expect(action).toHaveBeenCalledTimes(1);
+    }
+    $('btn-edit-menu').click();
+    item(/^Download\s+Ctrl/).click();
+    expect(files.save).toHaveBeenCalledTimes(1);
+  });
+});

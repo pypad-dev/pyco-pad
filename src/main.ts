@@ -7,6 +7,8 @@ import { SkulptPageKernel } from './kernel/skulpt-page';
 import { SkulptWorkerKernel } from './kernel/skulpt-worker-kernel';
 import { AnswerPanel } from './answer-panel';
 import { setupEditMenu } from './edit-menu';
+import { setupFileBar } from './file-bar';
+import { filesEnabled } from './files';
 import { setupNoticeClose } from './notice';
 import { setupCodeFromAddress, setupShare } from './share-link';
 import { setupSavedVersions } from './saved-versions';
@@ -31,7 +33,10 @@ const targetRows = parseInt(urlParams.get('rows') || '0', 10);
 const autorun = urlParams.get('autorun') === 'true';
 const shareOutput = urlParams.get('shareOutput') === 'true' && window.parent !== window;
 
-const editor: CodeEditor = urlParams.get('editor') === 'cm6' ? new CmEditor() : new Editor();
+// the CODE bar (open, save, rename) and the menu items for it: not for a pad that holds an answer box, and not in a frame unless files=true (files.ts)
+const filesOn = filesEnabled(urlParams, window.self === window.top);
+const hint = filesOn ? '# write python code here, or drop a .py file' : undefined; // (where files can be opened, the empty editor says so)
+const editor: CodeEditor = urlParams.get('editor') === 'cm6' ? new CmEditor(hint) : new Editor(hint);
 // kernel=worker runs Python in a worker (docs/KERNEL.md): Run becomes Stop while the code runs, and a program that never ends can be stopped
 const runner = new Runner(urlParams.get('kernel') === 'worker' ? new SkulptWorkerKernel() : new SkulptPageKernel());
 const panel = new AnswerPanel(editor, runner, {
@@ -45,7 +50,7 @@ document.getElementById('safe-mode-container')!.style.display = isSafeModeVisibl
 
 setupCodeFromAddress(editor);
 setupShare(editor, isSyncEnabled);
-setupEditMenu(editor);
+setupEditMenu(editor, undefined, setupFileBar(editor, filesOn));
 setupNoticeClose();
 
 const frameHeight = setupFrameHeight(targetRows);

@@ -59,7 +59,7 @@ export class CmEditor implements CodeEditor {
   private layout: PanelLayout;
   private tabLeavesEditor = false;
 
-  constructor() {
+  constructor(hint = '# write python code here') {
     const wrapper = document.getElementById('code-overlay-wrapper') as HTMLElement;
     const host = document.createElement('div');
     host.id = 'cm-host';
@@ -80,7 +80,7 @@ export class CmEditor implements CodeEditor {
           history(),
           indentUnit.of(INDENT),
           lineNumbers(),
-          placeholder('# write python code here'),
+          placeholder(hint),
           padTheme,
           // Invisible characters are taken out of what is pasted or dropped, as the textarea editor does.
           EditorView.clipboardInputFilter.of((text) => cleanPaste(text)),

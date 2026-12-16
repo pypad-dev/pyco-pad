@@ -5,11 +5,17 @@ import { SIZING } from '../protocol';
 
 export const DEFAULT_BASE = 'https://pythoncodepad.com';
 
-/** The folder a script was loaded from (so the same version loads the rest), without a trailing slash; the site's own when it is not known. */
+/**
+ * The folder a script was loaded from (so the same version loads the rest), without a trailing slash; the site's own when it is not known.
+ * A doubled slash in the address (`https://site//v1.2.0/…`, from a question written by hand) is made one: the site answers it with a redirect, which a script tag follows but a
+ * fetch from another site is not allowed to (the setup and start checks fetch the files).
+ */
 export function folderOf(script: HTMLScriptElement | null): string {
   if (script && script.src) {
     try {
-      return new URL('.', script.src).href.replace(/\/$/, '');
+      const folder = new URL('.', script.src);
+      folder.pathname = folder.pathname.replace(/\/{2,}/g, '/');
+      return folder.href.replace(/\/$/, '');
     } catch { /* keep the default */ }
   }
   return DEFAULT_BASE;

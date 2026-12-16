@@ -5,11 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const source = readFileSync('public/pycopad-mdl-quiz.js', 'utf8');
 
 // Runs the script as the browser does for a <script src=".../v1.1.0/pycopad-mdl-quiz.js"> in a question: the folder of its own address is the version it loads from
-function run(attributes = '') {
+function run(attributes = '', src = 'https://pad.example/v1.1.0/pycopad-mdl-quiz.js') {
   document.head.innerHTML = '';
   document.body.innerHTML = '<div class="que"><div class="formulation"><pre>x = 1</pre><div class="answer"><textarea name="q1:1_answer"></textarea></div></div></div>';
   const tag = document.createElement('script');
-  tag.src = 'https://pad.example/v1.1.0/pycopad-mdl-quiz.js';
+  tag.src = src;
   tag.setAttribute('data-create-pad', '');
   for (const [name, value] of Object.entries(Object.fromEntries(attributes.split(' ').filter(Boolean).map((a) => a.split('='))))) tag.setAttribute(name, value);
   document.querySelector('.formulation')!.appendChild(tag);
@@ -33,6 +33,14 @@ describe('the quiz script', () => {
     run();
     expect(loaded()).toContain('https://pad.example/v1.1.0/moodle-pre-decorator.js');
     expect(loaded()).toContain('https://pad.example/v1.1.0/lms-widget-manager.iife.js');
+  });
+
+  it('makes a doubled slash in its own address one, so the rest is asked for at the address the site answers without a redirect', () => {
+    run('', 'https://pad.example//v1.2.0/pycopad-mdl-quiz.js');
+    expect(loaded()).toContain('https://pad.example/v1.2.0/moodle-pre-decorator.js');
+    expect(loaded()).toContain('https://pad.example/v1.2.0/lms-widget-manager.iife.js');
+    expect(loaded().some((s) => /\/\/v1/.test(s ?? ''))).toBe(false);
+    expect(document.querySelector('iframe')?.getAttribute('src') ?? '').not.toContain('//v1');
   });
 
   it('loads it once, however many questions are on the page', () => {
@@ -102,6 +110,21 @@ describe('the setup check', () => {
     page('data-preload');
     expect(document.querySelector('iframe')?.getAttribute('src')).toBe('https://pad.example/v1.2.0/setup');
     expect(document.querySelectorAll('iframe')).toHaveLength(1);
+  });
+  it('fetches the page\'s scripts and shows the setup page at single-slash addresses even when its own address has a doubled slash', async () => {
+    const asked: string[] = [];
+    (window as any).fetch = (url: string) => { asked.push(url); return Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)), json: () => Promise.resolve({}) }); };
+    document.body.innerHTML = '<p>Setup</p>';
+    const tag = document.createElement('script');
+    tag.src = 'https://pad.example//v1.2.0/pycopad-mdl-quiz.js';
+    tag.setAttribute('data-preload', '');
+    document.body.appendChild(tag);
+    Object.defineProperty(document, 'currentScript', { value: tag, configurable: true });
+    new Function(source)();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.filter((u) => /\/\/v1/.test(u))).toEqual([]);
+    expect(document.querySelector('iframe')?.getAttribute('src')).toBe('https://pad.example/v1.2.0/setup');
   });
   it('says the page\'s own scripts are ready when they all load, and names the one that does not', async () => {
     page('data-preload');

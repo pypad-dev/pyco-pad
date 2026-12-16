@@ -24,11 +24,12 @@ export class Editor implements CodeEditor {
   /** Called when the layer had to be redrawn because it did not match the text (the page can save what is now shown). */
   public onRepaired: (() => void) | null = null;
   
-  constructor() {
+  constructor(hint?: string) {
     this.editing = document.getElementById('editing') as HTMLTextAreaElement;
     this.highlighting = document.getElementById('highlighting') as HTMLElement;
     this.highlightingContent = document.getElementById('highlighting-content') as HTMLElement;
     this.lineNumbers = document.getElementById('line-numbers') as HTMLElement;
+    if (hint) this.editing.placeholder = hint;
     
     this.setupListeners();
     this.layout = new PanelLayout(this.editing);
