@@ -54,7 +54,7 @@ setupEditMenu(editor, undefined, setupFileBar(editor, filesOn));
 setupNoticeClose();
 
 const frameHeight = setupFrameHeight(targetRows);
-const settings = setupSettings(editor, (pt) => frameHeight.notify(pt));
+const settings = setupSettings(editor, (pt) => frameHeight.notify(pt), isSyncEnabled);
 const { remember } = setupSavedVersions(editor, panel, isSyncEnabled, settings.close);
 if (isSyncEnabled) setupHostLink(editor, panel, remember);
 

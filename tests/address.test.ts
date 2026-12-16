@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readAddress } from '../src/address';
+import { readAddress, shareHash } from '../src/address';
 
 describe('the pad\'s address', () => {
   const opts = (search: string, hash: string) => Object.fromEntries(readAddress(search, hash).options);
@@ -31,5 +31,18 @@ describe('the pad\'s address', () => {
 
   it('is not thrown by a hash it cannot read', () => {
     expect(() => readAddress('', '#%E0%A4%A&x=%zz&novalue')).not.toThrow();
+  });
+});
+
+describe('shareHash', () => {
+  it('is just the code when the look is not shared', () => {
+    expect(shareHash('XYZ', null, '')).toBe('c=XYZ');
+  });
+  it('adds the theme and layout when asked', () => {
+    expect(shareHash('XYZ', { theme: 'light', layout: 'stack' }, '')).toBe('theme=light&layout=stack&c=XYZ');
+  });
+  it('keeps the options already there and replaces the old code and look', () => {
+    expect(shareHash('NEW', null, '#files=true&theme=hc&layout=code&c=OLD')).toBe('files=true&c=NEW');
+    expect(shareHash('NEW', { theme: 'dark', layout: 'side' }, '#b=OLD&rows=8')).toBe('rows=8&theme=dark&layout=side&c=NEW');
   });
 });

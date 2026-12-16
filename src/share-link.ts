@@ -1,7 +1,18 @@
 import type { CodeEditor } from './code-editor';
 import { decode } from './code-image/format';
 import { showNotice } from './notice';
-import { readAddress } from './address';
+import { readAddress, shareHash } from './address';
+import { currentTheme } from './theme';
+
+/** Settings: also put the theme and layout in the link Share copies. Off unless chosen, so a link is just the code. */
+export const SHARE_LOOK_KEY = 'py_ide_share_look';
+export function readShareLook(): boolean {
+  try {
+    return localStorage.getItem(SHARE_LOOK_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
 
 declare var LZString: any;
 
@@ -35,7 +46,8 @@ export function setupShare(editor: Pick<CodeEditor, 'getValue'>, hidden: boolean
   button.addEventListener('click', () => {
     if (typeof LZString === 'undefined') return;
     const url = new URL(window.location.href);
-    url.hash = 'c=' + LZString.compressToEncodedURIComponent(editor.getValue());
+    const look = readShareLook() ? { theme: currentTheme(), layout: document.documentElement.dataset.layout ?? 'side' } : null;
+    url.hash = shareHash(LZString.compressToEncodedURIComponent(editor.getValue()), look);
     // Said in the notice line under the toolbar, which is announced to screen readers and can be dismissed (the button itself does not change, so the toolbar does not shift)
     navigator.clipboard.writeText(url.href).then(
       () => showNotice('Shareable URL copied to clipboard.'),

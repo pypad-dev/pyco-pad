@@ -1,6 +1,7 @@
 import type { CodeEditor } from './code-editor';
 import { setupTheme } from './theme';
 import { readVersion } from './version';
+import { SHARE_LOOK_KEY, readShareLook } from './share-link';
 import { FONT_SIZE_KEY, clampFontSize, readSavedFontSize } from './font-size';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
@@ -8,7 +9,7 @@ export const PLAIN_KEY = 'py_ide_plain';
 
 // The Settings panel: opens from the gear and the edit menu, closes with Escape, its button or a click outside, and gives the focus back to the gear. It holds the theme (theme.ts),
 // the plain editor setting (no syntax colours) and the font size, each kept in this browser. `onFontSize` is told the size at the start and after each change.
-export function setupSettings(editor: Pick<CodeEditor, 'setPlain'>, onFontSize: (pt: number) => void) {
+export function setupSettings(editor: Pick<CodeEditor, 'setPlain'>, onFontSize: (pt: number) => void, shareHidden = false) {
   const gear = $('btn-config') as HTMLButtonElement;
   const modal = $('settings-modal');
   const themeSelect = $('theme-select') as HTMLSelectElement;
@@ -31,6 +32,18 @@ export function setupSettings(editor: Pick<CodeEditor, 'setPlain'>, onFontSize: 
       localStorage.setItem(PLAIN_KEY, String(plain.checked));
     } catch (e) {
       console.warn('Cannot save plain editor setting to localStorage:', e);
+    }
+  });
+
+  // Share's theme and layout: the setting means nothing where Share is not offered (an answer box), so it is not shown there.
+  const shareLook = $('share-look') as HTMLInputElement;
+  $('share-look-row').hidden = shareHidden;
+  shareLook.checked = readShareLook();
+  shareLook.addEventListener('change', () => {
+    try {
+      localStorage.setItem(SHARE_LOOK_KEY, String(shareLook.checked));
+    } catch (e) {
+      console.warn('Cannot save the share setting to localStorage:', e);
     }
   });
 

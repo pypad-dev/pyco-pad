@@ -51,7 +51,9 @@ Options follow `#` (`/v1.2.0/#sync=true&rows=8`) or `?` (`/v1.2.0/?sync=true&row
 | `editor=cm6` | use the CodeMirror 6 code editor (docs/EDITOR.md); without it, the textarea editor |
 | `shareOutput=true` | send `PYCOPAD_OUTPUT` after each run |
 | `files=true`, `files=false` | the CODE bar: a name for the file (a quiet `untitled` until one is given; `.py` is added to a typed name unless it ends in `.py` or `.txt`), a download button, files dropped on the page, and the menu's file items (New file, Open file…, Download, Download as…). The code lives in the browser, so there is no saved or unsaved: Download makes a copy as a file, the same in every browser, and the only warning is before Open or New file replaces code that has changed since it was opened or downloaded. On by default for a pad that is the whole page, off by default in a frame; these turn it on in a frame, or off for the whole page. **Never on with `sync=true`**, whatever else is asked, so a dropped file cannot replace an answer. (`src/files.ts`, `src/file-bar.ts`) |
-| `#b=<base64>`, `#c=<compressed>` | the code to start with (from a code image, from the Share button) |
+| `theme=dark`, `theme=light`, `theme=hc` | open in that theme, for this visit only: it is not saved over the reader's own choice (one the reader then picks is saved as usual). A name that is not a theme is ignored |
+| `layout=side`, `layout=stack`, `layout=code` | open in that layout (side by side, stacked, code only), for this visit only, in the same way |
+| `#b=<base64>`, `#c=<compressed>` | the code to start with (from a code image, from the Share button). Share copies only the code unless Settings has "Share the theme and layout as well as the code" on, and then adds `theme=` and `layout=` as showing now. It keeps any other options already after `#`. That setting is not shown where Share is not offered (`sync=true`) |
 
 ## Compared with PyNote
 

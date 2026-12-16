@@ -2,6 +2,10 @@
 // base64, a code image's link). The part after `?` is part of what a browser keeps a page under, so each set of options is a page of its own; the part after `#` is not, so a page
 // that puts its options there (the quiz script does) asks for the same address every time and the browser keeps one copy; options after `?` (a pad opened by hand, older pages) still work.
 // Where a key is in both, the one after `#` wins.
+// The look a link can ask for (`theme=` and `layout=`, which Share adds when Settings says to): for that visit only, never saved over the reader's own choice.
+export const THEMES = ['dark', 'light', 'hc'] as const;
+export const LAYOUTS = ['side', 'stack', 'code'] as const; // (the order of layout.ts's modes)
+
 export interface PadAddress {
   options: URLSearchParams;
   code: { form: 'b' | 'c'; value: string } | null;
@@ -22,4 +26,12 @@ export function readAddress(search: string = window.location.search, hash: strin
   }
   new URLSearchParams(others.join('&')).forEach((value, key) => options.set(key, value));
   return { options, code };
+}
+
+/** The part after `#` that Share copies: the options already there (`files=true`, …) kept, the code, and the look if Settings says to share it. */
+export function shareHash(code: string, look: { theme: string; layout: string } | null, hash: string = window.location.hash): string {
+  const parts = hash.replace(/^#/, '').split('&').filter((part) => part && !/^(b|c|theme|layout)=/.test(part));
+  if (look) parts.push('theme=' + look.theme, 'layout=' + look.layout);
+  parts.push('c=' + code);
+  return parts.join('&');
 }

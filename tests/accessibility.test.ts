@@ -68,20 +68,21 @@ describe('accessible names', () => {
     expect(box.closest('label')?.textContent).toMatch(/Disable syntax highlighting/);
     expect(html.getElementById('settings-modal')!.contains(box)).toBe(true);
   });
-  it('Settings is compact: theme and font size share a row, the checkbox has a line to itself, and the version shares its line with the saved history button (hidden until offered)', () => {
+  it('Settings is compact: theme and font size share a row, each checkbox has a line to itself, and the version shares its line with the saved history button (hidden until offered)', () => {
     const html = new DOMParser().parseFromString(read('../index.html'), 'text/html');
     const rows = [...html.querySelectorAll('#settings-modal .setting-row')];
-    expect(rows).toHaveLength(3);
+    expect(rows).toHaveLength(4);
     expect(rows[0].contains(html.getElementById('theme-select'))).toBe(true);
     expect(rows[0].contains(html.getElementById('btn-font-inc'))).toBe(true);
     expect(rows[0].contains(html.getElementById('btn-font-dec'))).toBe(true);
     expect(rows[1].contains(html.getElementById('plain-editor'))).toBe(true);
+    expect(rows[2].contains(html.getElementById('share-look'))).toBe(true);
     const history = html.getElementById('history-open') as HTMLButtonElement;
     expect(history.type).toBe('button');
     expect(history.textContent).toBe('See saved history');
     expect(history.hasAttribute('hidden')).toBe(true);
-    expect(rows[2].contains(history)).toBe(true);
-    expect(rows[2].textContent).toMatch(/Version:/);
+    expect(rows[3].contains(history)).toBe(true);
+    expect(rows[3].textContent).toMatch(/Version:/);
     expect(html.getElementById('history-setting')).toBeNull(); // (it is a button now, not a setting kept between page loads)
   });
   it('the theme has a label that goes with it, and the font size buttons are named', () => {

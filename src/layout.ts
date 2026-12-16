@@ -1,4 +1,5 @@
 import { LAYOUT_ICONS } from './layout-icons';
+import { LAYOUTS, readAddress } from './address';
 
 // The stacked layout shows the output panel only as tall as it needs to be: all of a short output, or the most the
 // code can spare for a long one. The rail beside the output holds OUTPUT, Clear and Close one above the other.
@@ -44,10 +45,13 @@ export class PanelLayout {
     } catch (e) {
       console.warn('Cannot read layout from localStorage:', e);
     }
+    // A link can ask for a layout (`layout=stack`): used for this visit, and kept only if the reader then changes it themselves.
+    const asked = (LAYOUTS as readonly string[]).indexOf(readAddress().options.get('layout') ?? '');
+    if (asked >= 0) this.mode = asked as Mode;
     // The layout to return to when the output panel is shown again.
     this.lastVisible = this.mode === 2 ? 0 : this.mode;
 
-    this.apply(this.mode);
+    this.apply(this.mode, asked < 0);
 
     (document.getElementById('btn-layout') as HTMLButtonElement).addEventListener('click', () => this.apply(((this.mode + 1) % 3) as Mode));
     (document.getElementById('btn-hide-output') as HTMLButtonElement).addEventListener('click', () => this.apply(2));
@@ -67,14 +71,17 @@ export class PanelLayout {
     return true;
   }
 
-  private apply(mode: Mode) {
+  private apply(mode: Mode, save = true) {
     this.mode = mode;
+    document.documentElement.dataset.layout = LAYOUTS[mode]; // (what Share copies)
     if (mode !== 2) this.lastVisible = mode;
     this.userSized = false;
-    try {
-      localStorage.setItem('py_ide_layout', String(mode));
-    } catch (e) {
-      console.warn('Cannot save layout to localStorage:', e);
+    if (save) {
+      try {
+        localStorage.setItem('py_ide_layout', String(mode));
+      } catch (e) {
+        console.warn('Cannot save layout to localStorage:', e);
+      }
     }
 
     this.container.className = 'container';
